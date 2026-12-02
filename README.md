@@ -1,0 +1,82 @@
+# Nived — India Market Intelligence
+
+A static, browser-only market research workspace for Indian markets. There is no build step and no server: plain HTML, CSS and JavaScript that GitHub Pages can serve directly.
+
+Live site: **https://drsamonline.github.io/Nived/**
+
+## What it does
+
+- **Index dashboard** — NIFTY 50, SENSEX, NIFTY Bank and India VIX, with the latest close and the change against the previous close.
+- **Market pulse** — NIFTY 50 history for 1D, 1W, 1M and 1Y lookbacks, plus period high, low and change.
+- **Market regime** — trend and volatility read from one year of daily NIFTY closes (position against the 50- and 200-day averages, realised volatility, drawdown from the 12-month high).
+- **Asset research** — 24 Indian shares, 9 mutual-fund schemes and 6 metal/ETF references. Each opens a detail panel with:
+  - five-year price or NAV history and a statistical five-year scenario band;
+  - a technical regime score (3/6/12-month momentum, moving-average position, RSI, realised volatility, drawdown);
+  - a historical-pattern outlook by horizon (1, 3, 6, 12 months) with a browser-local call journal;
+  - a walk-forward analog study of similar past setups.
+- **Saved assets and CSV export** — star any row to keep it in this browser; export the current group as CSV.
+
+## Data sources and limits
+
+| Data | Source | Notes |
+| --- | --- | --- |
+| Share, index, ETF and futures prices | Yahoo Finance chart feed | Requested through a public CORS relay, because the provider does not send CORS headers to browsers. May be rate-limited, delayed or blocked. |
+| Mutual-fund NAV history | AMFI data published by MFAPI | The scheme is matched by name at runtime and the matched AMFI scheme name and code are shown in the panel. |
+| Reference links | Google Finance, MSN Money, RBI, NSE, BSE, AMFI, MFAPI | Research links only — not feeds. |
+
+Nothing is fabricated. When a provider does not answer, the dashboard says so and shows no numbers in its place. Recent responses are cached in `localStorage` (30 minutes for prices, 12 hours for NAV) and clearly labelled as a saved copy when used offline.
+
+Everything here is descriptive and educational. Historical patterns and statistical ranges are uncertain, can fail, and are **not investment advice**.
+
+## Project structure
+
+```
+index.html            markup and the static shell
+app.js                asset directory, data layer, analytics, rendering
+theme.css             design tokens and self-hosted @font-face rules
+assets/app.css        compiled Tailwind CSS (do not edit by hand)
+fonts/                Manrope and DM Sans, latin subsets, self-hosted
+icons/                app icons for the web manifest
+manifest.webmanifest  installable web app metadata
+sw.js                 service worker: caches the shell for repeat visits
+```
+
+## Run locally
+
+Any static file server works; the service worker needs `http://` rather than `file://`.
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## Deploy to GitHub Pages
+
+1. Push these files to the repository root of the `main` branch.
+2. Open **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and the `/(root)` folder, then save.
+4. The site appears at `https://USERNAME.github.io/REPOSITORY/`.
+
+All internal links are relative, so the site works from a project subfolder or a user-site root.
+
+## Editing the CSS
+
+`assets/app.css` is generated from Tailwind. To change styles, edit the component CSS in a Tailwind input file and rebuild:
+
+```bash
+npm install tailwindcss@3
+npx tailwindcss -i input.css -o assets/app.css --minify
+```
+
+with `content: ['./index.html', './app.js']` in `tailwind.config.js`.
+
+## Adding an asset
+
+Add an entry to the relevant array in `app.js`:
+
+```js
+{ name: 'Example Ltd', symbol: 'EXAMPLE', exchange: 'NSE', type: 'Large cap · Industrials',
+  outlook: 'Neutral', score: 50, risk: 'Moderate', summary: '…', signals: ['…', '…'] }
+```
+
+Shares resolve to `SYMBOL.NS` automatically; set `ticker` explicitly for anything else. Fund entries need `exchange: 'MF'` and are matched to an AMFI scheme by name.
