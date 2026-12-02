@@ -12,8 +12,10 @@
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Nived — India Market Intelligence</title>
-  <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="assets/app.css">
+  <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css?v=1.1">
+  <link rel="stylesheet" href="assets/app.css?v=1.1">
   <script>
     // Show a useful message if the dashboard script fails, instead of a blank page.
     window.addEventListener('error', function (event) {
@@ -75,7 +77,7 @@
         <span class="avatar">IN</span>
         <div>
           <div class="text-xs font-bold">India markets</div>
-          <div class="text-[11px] text-slate-400">NSE · BSE · AMFI</div>
+          <div class="text-[11px] text-slate-600">NSE · BSE · AMFI</div>
         </div>
       </div>
     </aside>
@@ -92,7 +94,7 @@
             </span>
             <span class="heading brand-name">Nived.</span>
           </a>
-          <div class="hidden text-sm text-slate-500 lg:block">
+          <div class="hidden text-sm text-slate-600 lg:block">
             <span id="todayLabel">India market dashboard</span>
             <span class="mx-2 text-slate-300">/</span>
             <span class="font-semibold text-slate-700">Research workspace</span>
@@ -210,19 +212,19 @@
                 <p class="panel-sub">Verified closes from the selected lookback</p>
               </div>
               <div class="segmented" id="pulseRanges" role="group" aria-label="Chart range">
-                <button class="range-btn is-on" type="button" data-range="1D">1D</button>
-                <button class="range-btn" type="button" data-range="1W">1W</button>
-                <button class="range-btn" type="button" data-range="1M">1M</button>
-                <button class="range-btn" type="button" data-range="1Y">1Y</button>
+                <button class="range-btn is-on" type="button" data-range="1D" aria-pressed="true">1D</button>
+                <button class="range-btn" type="button" data-range="1W" aria-pressed="false">1W</button>
+                <button class="range-btn" type="button" data-range="1M" aria-pressed="false">1M</button>
+                <button class="range-btn" type="button" data-range="1Y" aria-pressed="false">1Y</button>
               </div>
             </div>
             <div class="panel-body">
               <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <span class="text-xs text-slate-400">NIFTY 50 · historical closes</span>
+                  <span class="text-xs text-slate-600">NIFTY 50 · historical closes</span>
                   <div id="pulseValue" class="mt-1 text-2xl font-bold">Loading market history…</div>
                 </div>
-                <span id="pulseAsOf" class="text-right text-[11px] text-slate-400">Fetching data</span>
+                <span id="pulseAsOf" class="text-right text-[11px] text-slate-600">Fetching data</span>
               </div>
               <div class="mt-4">
                 <svg id="mainChart" class="chart-canvas" viewBox="0 0 760 200" preserveAspectRatio="none" role="img" aria-label="NIFTY 50 historical price chart">
@@ -233,12 +235,13 @@
                     </linearGradient>
                   </defs>
                   <path d="M0 165H760M0 118H760M0 71H760M0 24H760" stroke="#e8eeeb" stroke-dasharray="4 6" />
+                  <line id="pulseBaseline" x1="0" x2="760" y1="168" y2="168" stroke="#9db5ac" stroke-dasharray="5 6" stroke-width="1" />
                   <path id="areaPath" d="M0 168 L760 168 L760 200 L0 200Z" fill="url(#chartFill)" />
                   <path id="linePath" class="chart-line" d="M0 168 L760 168" fill="none" stroke="#16856c" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
                   <circle id="pulseDot" cx="756" cy="168" r="4" fill="#16856c" stroke="white" stroke-width="2.5" />
                 </svg>
               </div>
-              <div id="pulseLabels" class="flex justify-between pb-1 text-[10px] text-slate-400"><span>Start</span><span>Loading</span><span>Latest</span></div>
+              <div id="pulseLabels" class="flex justify-between pb-1 text-[10px] text-slate-600"><span>Start</span><span>Loading</span><span>Latest</span></div>
               <div id="pulseStats" class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"></div>
             </div>
           </article>
@@ -258,7 +261,7 @@
               </div>
               <p id="marketAnalysis" class="mt-3 text-xs leading-5 text-slate-500">Regime analysis is calculated from market prices when the data provider responds.</p>
               <div id="marketFactors" class="mt-3 flex flex-wrap gap-2"></div>
-              <p class="mt-4 border-t border-slate-100 pt-3 text-[10px] leading-4 text-slate-400">Historical regimes describe observed conditions only. They cannot account for future news and are not a forecast or an investment recommendation.</p>
+              <p class="mt-4 border-t border-slate-100 pt-3 text-[10px] leading-4 text-slate-600">Historical regimes describe observed conditions only. They cannot account for future news and are not a forecast or an investment recommendation.</p>
             </div>
           </article>
         </section>
@@ -281,24 +284,24 @@
               <select id="sectorFilter" class="select">
                 <option value="all">All sectors</option>
               </select>
-              <span id="assetCount" class="ml-auto text-[10px] text-slate-400"></span>
+              <span id="assetCount" class="ml-auto text-[10px] text-slate-600"></span>
             </div>
             <div class="panel-toolbar">
               <div class="segmented" role="tablist" aria-label="Asset class">
-                <button class="asset-tab is-on" type="button" role="tab" aria-selected="true" data-type="stocks">Shares</button>
-                <button class="asset-tab" type="button" role="tab" aria-selected="false" data-type="funds">Mutual funds</button>
-                <button class="asset-tab" type="button" role="tab" aria-selected="false" data-type="metals">Metals &amp; ETFs</button>
+                <button class="asset-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="assetList" data-type="stocks">Shares</button>
+                <button class="asset-tab" type="button" role="tab" aria-selected="false" aria-controls="assetList" data-type="funds">Mutual funds</button>
+                <button class="asset-tab" type="button" role="tab" aria-selected="false" aria-controls="assetList" data-type="metals">Metals &amp; ETFs</button>
               </div>
             </div>
             <div class="panel-toolbar">
               <button id="watchlistFilter" type="button" aria-pressed="false" class="btn btn-quiet">☆ Saved</button>
               <button id="exportAssets" type="button" class="btn btn-quiet">↓ Export CSV</button>
-              <span id="toolStatus" class="text-[10px] text-slate-400" role="status" aria-live="polite"></span>
+              <span id="toolStatus" class="text-[10px] text-slate-600" role="status" aria-live="polite"></span>
             </div>
-            <div id="assetList" class="asset-list" aria-label="Asset directory">
+            <div id="assetList" class="asset-list" role="list" aria-label="Asset directory">
               <div class="list-empty">Loading the directory…</div>
             </div>
-            <p class="px-5 pb-4 text-[10px] leading-4 text-slate-400 sm:px-6">Share and ETF prices come from Yahoo Finance chart data. Fund NAV history comes from AMFI figures published by MFAPI. History that a provider does not supply is never fabricated.</p>
+            <p class="px-5 pb-4 text-[10px] leading-4 text-slate-600 sm:px-6">Share and ETF prices come from Yahoo Finance chart data. Fund NAV history comes from AMFI figures published by MFAPI. History that a provider does not supply is never fabricated.</p>
           </article>
 
           <article class="panel detail-card" id="detailCard">
@@ -342,13 +345,16 @@
 
         <footer class="site-footer">
           <span>Historical patterns and statistical ranges are uncertain and may fail. Data may be delayed. Research and education only · Not investment advice.</span>
-          <a class="font-semibold text-slate-600 transition hover:text-[var(--color-primary)]" href="https://drsamonline.github.io/" target="_blank" rel="noopener noreferrer">Built by Dr. Sohil Momin ↗</a>
+          <span class="flex flex-wrap items-center gap-2">
+            <a class="font-semibold text-slate-600 transition hover:text-[var(--color-primary)]" href="https://drsamonline.github.io/" target="_blank" rel="noopener noreferrer">Built by Dr. Sohil Momin ↗</a>
+            <span class="text-slate-600" id="buildStamp">v1.1 · 3 Dec 2026</span>
+          </span>
         </footer>
       </div>
     </main>
   </div>
 
-  <script src="app.js" defer onerror="var p=document.getElementById('appError');if(p){p.hidden=false;p.textContent='Dashboard features could not load because app.js could not be opened. Make sure app.js sits alongside index.html, then reload.';}"></script>
+  <script src="app.js?v=1.1" defer onerror="var p=document.getElementById('appError');if(p){p.hidden=false;p.textContent='Dashboard features could not load because app.js could not be opened. Make sure app.js sits alongside index.html, then reload.';}"></script>
 </body>
 
 </html>

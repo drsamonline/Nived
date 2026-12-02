@@ -4,6 +4,8 @@ A static, browser-only market research workspace for Indian markets. There is no
 
 Live site: **https://drsamonline.github.io/Nived/**
 
+The v1.1 review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.md).
+
 ## What it does
 
 - **Index dashboard** — NIFTY 50, SENSEX, NIFTY Bank and India VIX, with the latest close and the change against the previous close.
@@ -28,6 +30,13 @@ Nothing is fabricated. When a provider does not answer, the dashboard says so an
 
 Everything here is descriptive and educational. Historical patterns and statistical ranges are uncertain, can fail, and are **not investment advice**.
 
+### How the data layer behaves
+
+- **One relay at a time.** The relay that answered last is remembered in `localStorage` and tried alone; the others are only raced when it fails. A warm page makes one request per series instead of four.
+- **Duplicate requests are merged.** Two widgets asking for the same series share one in-flight request.
+- **Complete months only.** A monthly bar for the current month is partial, so its close is just the latest observation. Price changes are labelled "month to date" while that is true, and every statistic (trend score, analogs, scenarios, journal) uses complete months only.
+- **Version stamp.** The footer shows the build version, and assets are loaded with a `?v=` query so a stale copy is obvious rather than silent.
+
 ## Project structure
 
 ```
@@ -35,7 +44,7 @@ index.html            markup and the static shell
 app.js                asset directory, data layer, analytics, rendering
 theme.css             design tokens and self-hosted @font-face rules
 assets/app.css        compiled Tailwind CSS (do not edit by hand)
-fonts/                Manrope and DM Sans, latin subsets, self-hosted
+fonts/                Manrope and DM Sans, latin subsets plus a one-glyph rupee subset
 icons/                app icons for the web manifest
 manifest.webmanifest  installable web app metadata
 sw.js                 service worker: caches the shell for repeat visits
@@ -69,6 +78,10 @@ npx tailwindcss -i input.css -o assets/app.css --minify
 ```
 
 with `content: ['./index.html', './app.js']` in `tailwind.config.js`.
+
+## Versioning
+
+Bump the version in three places together: the `?v=` query strings in `index.html`, `VERSION` in `sw.js`, and the `#buildStamp` text in the footer.
 
 ## Adding an asset
 

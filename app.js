@@ -496,6 +496,14 @@ const dateText = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeri
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isCurrentMonth = (time) => {
+  const now = new Date(), date = new Date(time);
+  return date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth();
+};
+/* A monthly bar for the month we are in is partial: its "close" is just the
+   latest observation. Statistics use complete months so a half-finished month
+   cannot read as a finished one. */
+const completeMonthly = (points) => (points.length > 2 && isCurrentMonth(points[points.length - 1].time) ? points.slice(0, -1) : points);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const mean = (values) => (values.length ? sum(values) / values.length : 0);
 
@@ -521,22 +529,27 @@ function writeJSON(key, value) {
    We race the direct call (fails fast, works if CORS is ever opened) with a
    few public relays and keep the first valid answer. */
 const RELAYS = [
-  (url) => url,
   (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
   (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
   (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`
 ];
 
-async function firstResponse(urls, parse, timeout = 9000) {
-  const controllers = urls.map(() => new AbortController());
+/* The relay that answered last time is tried alone; only when it fails do we
+   race the rest. That keeps a warm page at one request per series instead of
+   four, which matters on a metered connection. */
+const RELAY_KEY = 'nived.relay.v1';
+
+async function firstResponse(attempts, parse, timeout = 9000) {
+  const controllers = attempts.map(() => new AbortController());
   const guard = setTimeout(() => controllers.forEach((controller) => controller.abort()), timeout + 1500);
   try {
-    return await Promise.any(urls.map(async (url, index) => {
+    return await Promise.any(attempts.map(async (attempt, index) => {
       const timer = setTimeout(() => controllers[index].abort(), timeout);
       try {
-        const response = await fetch(url, { signal: controllers[index].signal, cache: 'no-store', referrerPolicy: 'no-referrer' });
+        const response = await fetch(attempt.url, { signal: controllers[index].signal, cache: 'no-store', referrerPolicy: 'no-referrer' });
         if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`);
-        return await parse(response);
+        const data = await parse(response);
+        return { data, route: attempt.route };
       } finally {
         clearTimeout(timer);
       }
@@ -547,6 +560,29 @@ async function firstResponse(urls, parse, timeout = 9000) {
   }
 }
 
+function allRoutes(target) {
+  // Direct first (cheap to fail if CORS is closed), then every relay.
+  return [{ url: target, route: -1 }, ...RELAYS.map((build, index) => ({ url: build(target), route: index }))];
+}
+
+async function fetchChartJSON(target) {
+  const remembered = readJSON(RELAY_KEY);
+  const warm = Number.isInteger(remembered) && RELAYS[remembered];
+  const first = warm ? [{ url: RELAYS[remembered](target), route: remembered }] : allRoutes(target);
+  try {
+    const { data, route } = await firstResponse(first, (response) => response.json());
+    if (route >= 0) writeJSON(RELAY_KEY, route);
+    return data;
+  } catch (error) {
+    if (!warm) throw error;
+    const { data, route } = await firstResponse(allRoutes(target), (response) => response.json());
+    if (route >= 0) writeJSON(RELAY_KEY, route);
+    return data;
+  }
+}
+
+const inflight = new Map();
+
 async function fetchChartSeries(ticker, range, interval, extra = '') {
   const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=${interval}${extra}`;
   const cacheKey = KEY.chart + target;
@@ -554,19 +590,28 @@ async function fetchChartSeries(ticker, range, interval, extra = '') {
   if (cached && Date.now() - cached.savedAt < CHART_TTL && cached.payload) {
     return { payload: cached.payload, savedAt: cached.savedAt, stale: false };
   }
+  if (inflight.has(target)) return inflight.get(target);
+  const job = (async () => {
+    try {
+      const payload = await fetchChartJSON(target);
+      const result = payload && payload.chart && payload.chart.result && payload.chart.result[0];
+      if (!result || (payload.chart && payload.chart.error)) {
+        throw new Error((payload && payload.chart && payload.chart.error && payload.chart.error.description) || 'The provider returned no price series');
+      }
+      writeJSON(cacheKey, { savedAt: Date.now(), payload });
+      return { payload, savedAt: Date.now(), stale: false };
+    } catch (error) {
+      if (cached && cached.payload && cached.payload.chart && cached.payload.chart.result && cached.payload.chart.result[0]) {
+        return { payload: cached.payload, savedAt: cached.savedAt, stale: true };
+      }
+      throw new Error('The market data provider did not answer. It may be rate-limiting or blocked on this network.');
+    }
+  })();
+  inflight.set(target, job);
   try {
-    const payload = await firstResponse(RELAYS.map((build) => build(target)), (response) => response.json());
-    const result = payload && payload.chart && payload.chart.result && payload.chart.result[0];
-    if (!result || (payload.chart && payload.chart.error)) {
-      throw new Error((payload && payload.chart && payload.chart.error && payload.chart.error.description) || 'The provider returned no price series');
-    }
-    writeJSON(cacheKey, { savedAt: Date.now(), payload });
-    return { payload, savedAt: Date.now(), stale: false };
-  } catch (error) {
-    if (cached && cached.payload && cached.payload.chart && cached.payload.chart.result && cached.payload.chart.result[0]) {
-      return { payload: cached.payload, savedAt: cached.savedAt, stale: true };
-    }
-    throw new Error('The market data provider did not answer. It may be rate-limiting or blocked on this network.');
+    return await job;
+  } finally {
+    inflight.delete(target);
   }
 }
 
@@ -629,19 +674,21 @@ async function fetchFundSeries(item) {
     return { points: cached.points, schemeName: cached.schemeName, schemeCode: cached.schemeCode, savedAt: cached.savedAt, stale: false };
   }
   try {
-    const search = await firstResponse(
-      [`https://api.mfapi.in/mf/search?q=${encodeURIComponent(item.name)}`],
+    const searchResult = await firstResponse(
+      [{ url: `https://api.mfapi.in/mf/search?q=${encodeURIComponent(item.name)}`, route: 0 }],
       (response) => response.json(),
       12000
     );
+    const search = searchResult.data;
     if (!Array.isArray(search) || !search.length) throw new Error('AMFI scheme search returned nothing');
     const best = pickScheme(search, item);
     if (!best || best.score < 0.45) throw new Error('No AMFI scheme matched this fund closely enough');
-    const payload = await firstResponse(
-      [`https://api.mfapi.in/mf/${best.schemeCode}`],
+    const navResult = await firstResponse(
+      [{ url: `https://api.mfapi.in/mf/${best.schemeCode}`, route: 0 }],
       (response) => response.json(),
       15000
     );
+    const payload = navResult.data;
     const points = monthlyNav(payload);
     if (points.length < 6) throw new Error('AMFI returned too little NAV history for this scheme');
     const record = { savedAt: Date.now(), points, schemeName: (payload.meta && payload.meta.scheme_name) || best.schemeName, schemeCode: best.schemeCode };
@@ -725,9 +772,9 @@ function historicalSignal(points) {
       { label: '3-month return', value: pct(m3), note: last > sma3 ? 'Above 3M average' : 'Below 3M average' },
       { label: '6-month return', value: pct(m6), note: last > sma6 ? 'Above 6M average' : 'Below 6M average' },
       { label: '12-month return', value: pct(m12), note: last > sma12 ? 'Above 12M average' : 'Below 12M average' },
-      { label: 'RSI · 14 bars', value: rsi.toFixed(0), note: rsi > 70 ? 'Historically stretched high' : rsi < 30 ? 'Historically stretched low' : 'Middle range' },
+      { label: 'RSI · 14 months', value: rsi.toFixed(0), note: rsi > 70 ? 'Historically stretched high' : rsi < 30 ? 'Historically stretched low' : 'Middle range' },
       { label: 'Annualised volatility', value: `${(vol * 100).toFixed(1)}%`, note: 'From recent monthly returns' },
-      { label: 'Drawdown from 60M high', value: pct(drawdown), note: 'Latest close vs trailing high' }
+      { label: 'Drawdown vs 5-year high', value: pct(drawdown), note: 'Latest close vs the 60-month peak' }
     ],
     features: [m3, m6, m12, last > sma6 ? 1 : -1, vol]
   };
@@ -948,9 +995,9 @@ function rowHtml(item) {
   const badge = item.exchange === 'MF' ? item.symbol.split(' · ')[0].slice(0, 4) : item.symbol.slice(0, 3);
   const tone = record ? (record.changePct > 0 ? 'tone-up' : record.changePct < 0 ? 'tone-down' : 'tone-flat') : 'tone-muted';
   const price = record ? record.priceText : '—';
-  const change = record ? record.changeText : 'Open for history';
-  return `<div class="asset-row ${isActive ? 'is-active' : ''}">
-    <button type="button" class="asset-select" data-key="${esc(key)}" aria-pressed="${isActive}">
+  const change = record ? record.changeText : '—';
+  return `<div class="asset-row ${isActive ? 'is-active' : ''}" role="listitem">
+    <button type="button" class="asset-select" data-key="${esc(key)}" aria-current="${isActive ? 'true' : 'false'}">
       <span class="asset-badge ${record ? tone : 'tone-muted'}">${esc(badge)}</span>
       <span class="asset-text"><strong>${esc(item.name)}</strong><span>${esc(item.symbol)} · ${esc(item.type)}</span></span>
       <span class="asset-quote"><strong>${price}</strong><span class="${tone}">${change}</span></span>
@@ -1045,7 +1092,7 @@ function detailShell(item) {
       <div class="min-w-0">
         <span class="detail-kind">${kind}</span>
         <h2 class="heading mt-1.5 text-lg font-bold leading-snug">${esc(item.name)}</h2>
-        <p class="mt-1 text-xs text-slate-400">${esc(item.symbol)} · ${esc(item.exchange)} · ${esc(item.type)}</p>
+        <p class="mt-1 text-xs text-slate-600">${esc(item.symbol)} · ${esc(item.exchange)} · ${esc(item.type)}</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <span id="detailBadge" class="tag tag-neutral">Loading</span>
@@ -1059,22 +1106,22 @@ function detailShell(item) {
       </div>
       <div class="text-right">
         <span id="liveChange" class="detail-quote-change tone-muted">Loading…</span>
-        <div id="liveAsOf" class="mt-1 text-[10px] text-slate-400"></div>
+        <div id="liveAsOf" class="mt-1 text-[10px] text-slate-600"></div>
       </div>
     </div>
-    <p id="dataLine" class="mt-2 text-[10px] leading-4 text-slate-400">Requesting price history…</p>
+    <p id="dataLine" class="mt-2 text-[10px] leading-4 text-slate-600">Requesting price history…</p>
 
     <section class="detail-section" aria-label="Price history and statistical scenario">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="detail-section-title">Five-year history &amp; scenario</h3>
-          <p id="chartSubtitle" class="mt-1 text-[10px] text-slate-400">Fetching monthly closes…</p>
+          <p id="chartSubtitle" class="mt-1 text-[10px] text-slate-600">Fetching monthly closes…</p>
         </div>
         <span class="tag tag-amber">Illustrative scenario</span>
       </div>
-      <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-400">Loading price history…</div>
+      <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600">Loading price history…</div>
       <div id="forecastStats" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
-      <p class="mt-2 text-[10px] leading-4 text-slate-400">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
+      <p class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
     </section>
 
     <section class="detail-section detail-section-tint" aria-label="Technical regime">
@@ -1093,7 +1140,7 @@ function detailShell(item) {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 class="detail-section-title">Historical-pattern outlook</h3>
-          <p class="mt-1 text-[10px] text-slate-400">Bull / neutral / bear classification from similar past setups</p>
+          <p class="mt-1 text-[10px] text-slate-600">Bull / neutral / bear classification from similar past setups</p>
         </div>
         <label class="flex items-center gap-2 text-[10px] font-semibold text-slate-500" for="predictionHorizon">Horizon
           <select id="predictionHorizon" class="select select-sm">
@@ -1108,7 +1155,7 @@ function detailShell(item) {
       <div class="mt-3 border-t border-slate-100 pt-3">
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Monthly call review</h4>
-          <span class="text-[9px] text-slate-400">Saved in this browser</span>
+          <span class="text-[10px] text-slate-600">Saved in this browser</span>
         </div>
         <div id="predictionJournal" class="mt-2 text-[10px] text-slate-500">Calls are recorded after history loads.</div>
       </div>
@@ -1118,7 +1165,7 @@ function detailShell(item) {
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 class="detail-section-title">Historical analog study</h3>
-          <p class="mt-1 text-[10px] text-slate-400">Similar past setups · forward outcomes measured separately</p>
+          <p class="mt-1 text-[10px] text-slate-600">Similar past setups · forward outcomes measured separately</p>
         </div>
         <span class="tag tag-neutral">WALK-FORWARD</span>
       </div>
@@ -1135,7 +1182,7 @@ function detailShell(item) {
       <span class="text-xs text-slate-500">Risk profile</span>
       <span class="text-xs font-bold ${item.risk === 'High' || item.risk === 'Elevated' ? 'text-amber-700' : 'text-slate-700'}">${esc(item.risk)}</span>
     </div>
-    <p class="mt-4 text-[10px] leading-4 text-slate-400">Analysis is descriptive and educational, not investment advice. Prices may be delayed or adjusted.</p>`;
+    <p class="mt-4 text-[10px] leading-4 text-slate-600">Analysis is descriptive and educational, not investment advice. Prices may be delayed or adjusted.</p>`;
 }
 
 function renderDetail(item) {
@@ -1190,14 +1237,16 @@ function buildRecord(item, points, currency, meta) {
   const latest = points[points.length - 1];
   const prior = points.length > 1 ? points[points.length - 2] : latest;
   const changePct = (latest.close / prior.close - 1) * 100;
+  const partial = isCurrentMonth(latest.time);
   item.price = money(latest.close, currency);
   item.change = signedPct(changePct);
   item.up = changePct >= 0;
   return {
     points,
     currency,
+    partial,
     priceText: money(latest.close, currency),
-    changeText: `${signedPct(changePct)} · latest monthly move`,
+    changeText: `${signedPct(changePct)} · ${partial ? 'month to date' : 'vs previous month'}`,
     changePct,
     asOf: latest.time,
     source: meta.source,
@@ -1210,6 +1259,7 @@ function buildRecord(item, points, currency, meta) {
 
 function paintHistory(item, record) {
   const { points, currency } = record;
+  const complete = completeMonthly(points);
   setText('livePrice', record.priceText);
   const changeEl = $('liveChange');
   if (changeEl) {
@@ -1226,17 +1276,18 @@ function paintHistory(item, record) {
     ? `${record.source} · ${record.schemeName} (code ${record.schemeCode})${record.stale ? ' · saved copy' : ''}`
     : `${record.source} · ${currency}${record.stale ? ' · saved copy, refresh for the latest' : ''} · fetched ${dateText(record.savedAt)}`;
   setText('dataLine', line);
-  setText('chartSubtitle', `${points.length} monthly observations · through ${dateText(record.asOf)}${record.stale ? ' · saved copy' : ''}`);
+  const monthNote = record.partial ? ` · ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is in progress, so statistics use complete months only` : '';
+  setText('chartSubtitle', `${points.length} monthly observations · through ${dateText(record.asOf)}${monthNote}${record.stale ? ' · saved copy' : ''}`);
 
   const chartNode = $('longChart');
   if (chartNode) {
-    chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-400', 'p-4');
+    chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
     chartNode.innerHTML = buildChart(points, currency);
   }
   const forecastNode = $('forecastStats');
-  if (forecastNode) forecastNode.innerHTML = forecastSummary(points, currency);
+  if (forecastNode) forecastNode.innerHTML = forecastSummary(complete, currency);
 
-  const signal = historicalSignal(points);
+  const signal = historicalSignal(complete);
   setText('patternRead', signal.label);
   const readEl = $('patternRead');
   if (readEl) readEl.className = `mt-1 text-lg font-bold ${signal.tone}`;
@@ -1247,24 +1298,24 @@ function paintHistory(item, record) {
     grid.innerHTML = signal.metrics.map((metric) => `<div class="stat-cell"><div class="stat-label">${esc(metric.label)}</div><div class="stat-value">${esc(metric.value)}</div><div class="stat-note">${esc(metric.note)}</div></div>`).join('');
   }
 
-  const analogs = historicalAnalogs(points, signal);
+  const analogs = historicalAnalogs(complete, signal);
   setText('analogSummary', analogs.summary);
   const analogGrid = $('analogGrid');
   if (analogGrid) {
     analogGrid.innerHTML = analogs.cells.length
       ? analogs.cells.map((cell) => `<div class="analog-cell"><span>${esc(cell.label)}</span><strong class="${cell.tone}">${esc(cell.value)}</strong><span>${esc(cell.note)}</span></div>`).join('')
-      : '<p class="text-[11px] text-slate-400">Not enough history for this study.</p>';
+      : '<p class="text-[11px] text-slate-600">Not enough history for this study.</p>';
   }
 
-  state.prediction = { points, item, key: keyOf(item) };
-  updatePredictionJournal(points, item, keyOf(item));
-  renderPredictionPanel(points, item, keyOf(item));
+  state.prediction = { points: complete, item, key: keyOf(item) };
+  updatePredictionJournal(complete, item, keyOf(item));
+  renderPredictionPanel(complete, item, keyOf(item));
 }
 
 function paintError(error) {
   const chartNode = $('longChart');
   if (chartNode) {
-    chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-400', 'p-4');
+    chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
     chartNode.innerHTML = `<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left">
       <strong class="block text-sm font-bold text-amber-900">Price history could not be loaded</strong>
       <span class="mt-1 block text-xs leading-5 text-amber-800">${esc(error.message || 'The provider did not respond.')} Nothing is fabricated in its place — try Refresh, or open the asset again later.</span>
@@ -1297,7 +1348,7 @@ function renderPredictionPanel(points, item, key) {
         <p class="mt-2 text-xs font-semibold text-slate-700">${horizon}-month historical analog outlook</p>
       </div>
       <div class="text-right">
-        <div class="text-[10px] text-slate-400">Median matched outcome</div>
+        <div class="text-[10px] text-slate-600">Median matched outcome</div>
         <div class="mt-1 text-lg font-extrabold ${result.median >= 0 ? 'tone-up' : 'tone-down'}">${signedPct(result.median * 100, 1)}</div>
       </div>
     </div>
@@ -1305,7 +1356,7 @@ function renderPredictionPanel(points, item, key) {
       <div class="mini-stat"><span>Past analogs up</span><strong>${Math.round(result.positive * 100)}%</strong></div>
       <div class="mini-stat"><span>Comparable setups</span><strong>${result.count}</strong></div>
     </div>
-    <p class="mt-2 text-[9px] leading-4 text-slate-400">Classification needs a 1% median return and 58% directional agreement; otherwise it is neutral. Analog frequency is descriptive, not a probability of future performance.</p>`;
+    <p class="mt-2 text-[10px] leading-4 text-slate-600">Classification needs a 1% median return and 58% directional agreement; otherwise it is neutral. Analog frequency is descriptive, not a probability of future performance.</p>`;
   }
 
   const journal = (readJSON(KEY.journal) || [])
@@ -1324,7 +1375,7 @@ function renderPredictionPanel(points, item, key) {
   journalView.innerHTML = `<div class="mb-2 text-slate-500">${headline}</div><div class="space-y-1.5">${journal.map((row) => {
     const period = new Date(Date.UTC(Math.floor(row.anchorMonth / 12), row.anchorMonth % 12, 1)).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     const outcome = row.outcome === undefined ? 'Pending' : `${row.hit ? 'Matched' : 'Missed'} · ${signedPct(row.outcome * 100, 1)}`;
-    const tone = row.outcome === undefined ? 'text-slate-400' : row.hit ? 'tone-up' : 'tone-down';
+    const tone = row.outcome === undefined ? 'text-slate-600' : row.hit ? 'tone-up' : 'tone-down';
     return `<div class="journal-row"><span class="text-slate-500">${period} · <strong class="text-slate-700">${row.call}</strong></span><span class="${tone}">${outcome}</span></div>`;
   }).join('')}</div>`;
 }
@@ -1372,6 +1423,12 @@ function drawPulse(points, fetched) {
   const last = points[points.length - 1], first = points[0];
   const changePct = (last.close / first.close - 1) * 100;
 
+  const startY = height - bottom - ((first.close - min) / (max - min)) * (height - top - bottom);
+  const baseline = $('pulseBaseline');
+  if (baseline) {
+    baseline.setAttribute('y1', startY.toFixed(1));
+    baseline.setAttribute('y2', startY.toFixed(1));
+  }
   $('linePath').setAttribute('d', path);
   $('areaPath').setAttribute('d', `${path} L${width} ${height} L0 ${height}Z`);
   const [lastX, lastY] = coords[coords.length - 1];
@@ -1457,13 +1514,15 @@ async function loadMarketCards() {
         valueEl.textContent = inr(latest.close);
         valueEl.classList.remove('skeleton-text');
       }
+      // A rising VIX is not "good news", so it never gets the green up-tone.
+      const tone = key === 'VIX' ? 'tone-flat' : move > 0 ? 'tone-up' : move < 0 ? 'tone-down' : 'tone-flat';
       if (changeEl) {
         changeEl.textContent = `${signedPct(move)} · ${fetched.stale ? 'saved close' : 'previous close'}`;
-        changeEl.className = `metric-change ${move > 0 ? 'tone-up' : move < 0 ? 'tone-down' : 'tone-flat'}`;
+        changeEl.className = `metric-change ${tone}`;
       }
       if (arrowEl) {
-        arrowEl.textContent = key === 'VIX' ? (move > 0 ? '⌁' : '⌁') : move > 0 ? '↗' : move < 0 ? '↘' : '→';
-        arrowEl.className = `metric-arrow ${move > 0 ? 'tone-up' : move < 0 ? 'tone-down' : 'tone-flat'}`;
+        arrowEl.textContent = move > 0 ? '↗' : move < 0 ? '↘' : '→';
+        arrowEl.className = `metric-arrow ${tone}`;
       }
       loaded += 1;
       if (!fetched.stale) live += 1;
@@ -1564,7 +1623,11 @@ document.addEventListener('click', (event) => {
   }
   const rangeButton = event.target.closest('.range-btn');
   if (rangeButton) {
-    document.querySelectorAll('.range-btn').forEach((button) => button.classList.toggle('is-on', button === rangeButton));
+    document.querySelectorAll('.range-btn').forEach((button) => {
+      const on = button === rangeButton;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
     loadPulse(rangeButton.dataset.range);
   }
 });
