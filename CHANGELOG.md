@@ -3,6 +3,14 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.3 — 3 December 2026
+
+- Volume: the snapshot now carries it, the regime panel reports the share of
+  volume on up days, and the detail panel shows average monthly volume.
+- Fixed: the data source was dropped when a series came from the local cache,
+  so a returning visitor saw "live" for snapshot data. The cache now keeps its
+  origin.
+
 ## 2.2 — 3 December 2026
 
 - Hover or drag across either chart to read the month under the pointer: date

@@ -115,7 +115,7 @@ function slim(payload) {
         },
         timestamp: result.timestamp,
         indicators: {
-          quote: [{ close: quote.close }],
+          quote: [{ close: quote.close, volume: quote.volume || null }],
           adjclose: adj ? [{ adjclose: adj }] : []
         }
       }],

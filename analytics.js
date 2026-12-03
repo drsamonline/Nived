@@ -58,6 +58,28 @@
   }
 
   /**
+   * Volume context: the average and how much of it came on up days. Returns
+   * null when the series carries no volume, so a panel can stay quiet rather
+   * than show a zero.
+   */
+  function volumeStats(points) {
+    if (!Array.isArray(points) || points.length < 3) return null;
+    const usable = points.filter((point) => Number.isFinite(point.volume) && point.volume > 0);
+    if (usable.length < 3) return null;
+    const total = usable.reduce((sum, point) => sum + point.volume, 0);
+    let upVolume = 0;
+    for (let i = 1; i < usable.length; i += 1) {
+      if (usable[i].close > usable[i - 1].close) upVolume += usable[i].volume;
+    }
+    const average = total / usable.length;
+    return {
+      average,
+      samples: usable.length,
+      upShare: total ? upVolume / total : null
+    };
+  }
+
+  /**
    * A tiny path for the directory rows: the last N closes, scaled into a box.
    * Returns null when there is too little to draw, so a row can show nothing
    * rather than a misleading flat line.
@@ -334,6 +356,6 @@ function predictionAnalogs(points, horizon) {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
     predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath,
-    searchScore, editDistance
+    searchScore, editDistance, volumeStats
   };
 }));

@@ -12,7 +12,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 1.4 | ✔ Delisted ticker handling (TATAMOTORS → TMCV) | One row returned no data with a generic error | done |
 | 1.5 | ✔ Bootstrap a 90% interval around every analog median | Deterministic resample, shown under each cell | done |
 | 1.6 | Report the hit rate of the bull/bear rule itself | The 1% / 58% thresholds are hand-picked and unvalidated | M |
-| 1.7 | Volume and turnover in the regime panel | Already in the payload and currently discarded | S |
+| 1.7 | ✔ Volume | Snapshot carries it; up-volume share in the regime panel, average monthly volume per asset | done |
 | 1.8 | INR conversion for COMEX metals (per 10 g) | Indian readers compare gold in ₹/10 g, not $/oz | M |
 | 1.9 | ✔ Market open/closed, with the last trading day from the feed | A holiday calendar would mean inventing dates; the feed's last trade is the honest signal | done |
 | 1.10 | Reconciliation against NSE/AMFI published closes | No independent check that the feed matches the exchange | M |
@@ -117,6 +117,5 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: dark mode (3.3), local price alerts (2.8), volume in the regime
-panel (1.7), a reconciliation against NSE's published closes (1.10), and
-Prettier alongside ESLint.
+What is left: dark mode (3.3), local price alerts (2.8), a reconciliation
+against NSE's published closes (1.10), and Prettier alongside ESLint.

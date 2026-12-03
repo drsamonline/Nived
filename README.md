@@ -10,7 +10,7 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
 
 - **Index dashboard** — NIFTY 50, SENSEX, NIFTY Bank and India VIX, with the latest close and the change against the previous close.
 - **Market pulse** — NIFTY 50 history for 1D, 1W, 1M and 1Y lookbacks, plus period high, low and change.
-- **Market regime** — trend and volatility read from one year of daily NIFTY closes (position against the 50- and 200-day averages, realised volatility, drawdown from the 12-month high).
+- **Market regime** — trend and volatility read from one year of daily NIFTY closes (position against the 50- and 200-day averages, realised volatility, drawdown from the 12-month high, share of volume on up days).
 - **Asset research** — 24 Indian shares, 9 mutual-fund schemes and 6 metal/ETF references. Each opens a detail panel with:
   - five-year price or NAV history and a statistical five-year scenario band;
   - a technical regime score (3/6/12-month momentum, moving-average position, RSI, realised volatility, drawdown);

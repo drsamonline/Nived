@@ -492,12 +492,19 @@ const ASSETS = {
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
   historicalAnalogs, predictionAnalogs, monthNumber, pickScheme, monthlyNav,
-  alignSeries, sparkPath, searchScore
+  alignSeries, sparkPath, searchScore, volumeStats
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
 const $ = (id) => document.getElementById(id);
 const inr = (value, digits = 2) => Number(value).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const compactNumber = (value) => {
+  if (!Number.isFinite(value)) return '—';
+  if (value >= 1e7) return `${(value / 1e7).toFixed(2)} cr`;
+  if (value >= 1e5) return `${(value / 1e5).toFixed(1)} lakh`;
+  if (value >= 1e3) return `${(value / 1e3).toFixed(1)}k`;
+  return String(Math.round(value));
+};
 const money = (value, currency, digits = 2) => `${currency === 'INR' ? '₹' : '$'}${inr(value, digits)}`;
 const signedPct = (value, digits = 2) => `${value >= 0 ? '+' : '−'}${inr(Math.abs(value), digits)}%`;
 const dateText = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -595,7 +602,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.2';
+const BUILD = '2.3';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -645,7 +652,8 @@ async function fetchChartSeries(ticker, range, interval, extra = '') {
   const cacheKey = KEY.chart + target;
   const cached = readJSON(cacheKey);
   if (!bypassing() && cached && Date.now() - cached.savedAt < CHART_TTL && cached.payload) {
-    return { payload: cached.payload, savedAt: cached.savedAt, stale: false };
+    // Keep the origin: the status line must still say where the numbers came from.
+    return { payload: cached.payload, savedAt: cached.savedAt, stale: false, source: cached.source || null };
   }
   if (inflight.has(target)) return inflight.get(target);
   const job = (async () => {
@@ -653,7 +661,7 @@ async function fetchChartSeries(ticker, range, interval, extra = '') {
     const snapPayload = snapshot && snapshot.series && snapshot.series[ticker] && snapshot.series[ticker][`${range}|${interval}`];
     if (snapPayload) {
       const savedAt = snapshot.generatedAt || Date.now();
-      writeJSON(cacheKey, { savedAt, payload: snapPayload });
+      writeJSON(cacheKey, { savedAt, payload: snapPayload, source: 'snapshot' });
       return { payload: snapPayload, savedAt, stale: Date.now() - savedAt > SNAPSHOT_TTL, source: 'snapshot' };
     }
     try {
@@ -662,8 +670,8 @@ async function fetchChartSeries(ticker, range, interval, extra = '') {
       if (!result || (payload.chart && payload.chart.error)) {
         throw new Error((payload && payload.chart && payload.chart.error && payload.chart.error.description) || 'The provider returned no price series');
       }
-      writeJSON(cacheKey, { savedAt: Date.now(), payload });
-      return { payload, savedAt: Date.now(), stale: false };
+      writeJSON(cacheKey, { savedAt: Date.now(), payload, source: 'relay' });
+      return { payload, savedAt: Date.now(), stale: false, source: 'relay' };
     } catch (error) {
       if (cached && cached.payload && cached.payload.chart && cached.payload.chart.result && cached.payload.chart.result[0]) {
         return { payload: cached.payload, savedAt: cached.savedAt, stale: true };
@@ -690,8 +698,9 @@ function pointsFromChart(payload) {
   const closes = Array.isArray(adjusted) && adjusted.filter(Number.isFinite).length > quote.close.filter(Number.isFinite).length / 2
     ? adjusted
     : quote.close;
+  const volumes = quote.volume || [];
   const points = result.timestamp
-    .map((time, index) => ({ time: time * 1000, close: closes[index] }))
+    .map((time, index) => ({ time: time * 1000, close: closes[index], volume: volumes[index] }))
     .filter((point) => Number.isFinite(point.close) && point.close > 0);
   return { points, result };
 }
@@ -1364,7 +1373,9 @@ function paintHistory(item, record) {
   const line = record.schemeName
     ? `${record.source} · ${record.schemeName} (code ${record.schemeCode})${record.stale ? ' · saved copy' : ''}`
     : `${record.source} · ${currency}${record.stale ? ' · saved copy, refresh for the latest' : ''} · fetched ${dateText(record.savedAt)}`;
-  setText('dataLine', line);
+  const volume = volumeStats(points.slice(-12));
+  const volumeNote = volume ? ` · avg monthly volume ${compactNumber(volume.average)}` : '';
+  setText('dataLine', `${line}${volumeNote}`);
 
 
   renderDetailChart(item, record);
@@ -1697,6 +1708,10 @@ async function loadRegime() {
       `Volatility ${vol.toFixed(0)}%`,
       `Drawdown ${signedPct(drawdown, 1)}`
     ];
+    const volume = volumeStats(points);
+    if (volume && volume.upShare !== null) {
+      factors.push(`Up-volume ${Math.round(volume.upShare * 100)}%`);
+    }
     $('marketFactors').innerHTML = factors.map((factor) => `<span class="factor-chip">${esc(factor)}</span>`).join('');
   } catch (error) {
     setText('marketOutlook', 'Regime unavailable');
