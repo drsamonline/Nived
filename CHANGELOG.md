@@ -3,6 +3,25 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 3.0 — 3 December 2026
+
+The scenario is now the centre of the page instead of a paragraph beside it.
+
+- **Six prediction windows** — 1M, 3M, 6M, 1Y, 3Y, 5Y — as a ladder above the
+  chart. The projection on the chart follows the chosen window, so "1 year"
+  draws one year, not five.
+- **The answer is a number**: expected move with its ± half-width, an 80% range
+  in percentages and in rupees, and a two-colour probability bar. "52% likely
+  to rise" replaces three centre-price cells.
+- The probability is the model's own: drift over the horizon divided by its
+  standard deviation, read through a normal CDF. Seven tests cover it.
+- **Text moved behind ⓘ**: the data source, the scenario explanation, the
+  regime paragraph and the technical score's derivation are now click-to-open
+  tooltips. Click away or press Escape to close. Screen readers still get the
+  text, which stays in the document.
+- **Sponsor block** at the foot of the page and in the README, using the links
+  already published on the other repositories.
+
 ## 2.9 — 3 December 2026
 
 Optimisation and cleanup pass.

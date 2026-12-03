@@ -8,7 +8,7 @@
  *   assets     cache-first, because their URLs carry the release number
  *   snapshot   network-first, so data is as fresh as the network allows
  */
-const VERSION = 'nived-v2.9';
+const VERSION = 'nived-v3.0';
 const SNAPSHOT_PATHS = ['/data/market.json'];
 
 self.addEventListener('install', () => {

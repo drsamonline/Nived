@@ -492,7 +492,7 @@ const ASSETS = {
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
   historicalAnalogs, predictionAnalogs, monthNumber, pickScheme, monthlyNav,
-  alignSeries, sparkPath, searchScore, volumeStats, checkAlert
+  alignSeries, sparkPath, searchScore, volumeStats, checkAlert, horizonForecast
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
@@ -609,7 +609,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.9';
+const BUILD = '3.0';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -778,7 +778,7 @@ const state = {
   history: new Map(),
   pulseRange: '1M',
   compare: null,
-  chartRange: '5y',
+  horizon: 12,
   alerts: readJSON(KEY.alerts) || {},
   lastTrade: 0,
   prediction: null
@@ -788,15 +788,14 @@ const keyFromUrl = () => {
   try { return decodeURIComponent((location.hash || '').replace(/^#/, '')) || null; } catch (error) { return null; }
 };
 function rememberFilters() {
-  writeJSON(KEY.filters, { sector: $('sectorFilter').value, savedOnly: state.savedOnly, sort: state.sort, chartRange: state.chartRange });
+  writeJSON(KEY.filters, { sector: $('sectorFilter').value, savedOnly: state.savedOnly, sort: state.sort, horizon: state.horizon });
 }
 
-const rangeMonths = { '1y': 12, '3y': 36, '5y': 60 };
 
 function applyFilters() {
   const saved = readJSON(KEY.filters) || {};
   if (saved.sort && $('sortBy')) { $('sortBy').value = saved.sort; state.sort = saved.sort; }
-  if (saved.chartRange && rangeMonths[saved.chartRange]) state.chartRange = saved.chartRange;
+  if ([1, 3, 6, 12, 36, 60].includes(Number(saved.horizon))) state.horizon = Number(saved.horizon);
   state.savedOnly = Boolean(saved.savedOnly);
   const button = $('watchlistFilter');
   if (button) {
@@ -862,37 +861,42 @@ function updatePredictionJournal(points, item, key) {
    Chart builders
    ========================================================================== */
 
-function buildChart(points, currency) {
+function buildChart(points, currency, horizonMonths = 60) {
   const width = 640, height = 260, left = 60, right = 14, top = 16, bottom = 30;
   const model = forecastModel(points);
   const last = points[points.length - 1].close;
   const history = points.slice(-60);
   const steps = Math.max(1, history.length - 1);
-  const series = history.map((point, index) => ({ x: (index / steps) * 60, y: point.close }));
-  for (let month = 1; month <= 60; month += 1) series.push({ x: 60 + month, y: last * Math.exp((model.annualDrift * month) / 12) });
+  const historySpan = 60;
+  const horizon = Math.max(1, Math.min(60, Math.round(horizonMonths)));
+  const total = historySpan + horizon;
+  const series = history.map((point, index) => ({ x: (index / steps) * historySpan, y: point.close }));
+  for (let month = 1; month <= horizon; month += 1) series.push({ x: historySpan + month, y: last * Math.exp((model.annualDrift * month) / 12) });
 
   const bounds = series.map((point) => point.y);
-  for (let year = 1; year <= 5; year += 1) {
-    const centre = last * Math.exp(model.annualDrift * year);
-    const spread = 1.28 * model.annualVol * Math.sqrt(year);
+  for (let month = 0; month <= horizon; month += 1) {
+    const years = month / 12;
+    const centre = last * Math.exp(model.annualDrift * years);
+    const spread = 1.28 * model.annualVol * Math.sqrt(years);
     bounds.push(centre * Math.exp(-spread), centre * Math.exp(spread));
   }
   let min = Math.min(...bounds), max = Math.max(...bounds);
   if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0) return '<p class="text-xs text-slate-500">Chart data could not be built from this series.</p>';
   if (min === max) { min *= 0.9; max *= 1.1; }
   const logMin = Math.log(min), logMax = Math.log(max);
-  const x = (month) => left + (month / 120) * (width - left - right);
+  const x = (month) => left + (month / total) * (width - left - right);
   const y = (value) => top + ((logMax - Math.log(value)) / (logMax - logMin)) * (height - top - bottom);
 
-  const historyPath = series.filter((point) => point.x <= 60).map((point, index) => `${index ? 'L' : 'M'}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(' ');
-  const centrePath = series.filter((point) => point.x >= 60).map((point, index) => `${index ? 'L' : 'M'}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(' ');
+  const historyPath = series.filter((point) => point.x <= historySpan).map((point, index) => `${index ? 'L' : 'M'}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(' ');
+  const centrePath = series.filter((point) => point.x >= historySpan).map((point, index) => `${index ? 'L' : 'M'}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(' ');
   const upper = [], lower = [];
-  for (let month = 0; month <= 60; month += 2) {
+  const step = Math.max(1, Math.round(horizon / 30));
+  for (let month = 0; month <= horizon; month += step) {
     const years = month / 12;
     const centre = last * Math.exp(model.annualDrift * years);
     const spread = 1.28 * model.annualVol * Math.sqrt(years);
-    upper.push(`${x(60 + month).toFixed(1)},${y(centre * Math.exp(spread)).toFixed(1)}`);
-    lower.unshift(`${x(60 + month).toFixed(1)},${y(centre * Math.exp(-spread)).toFixed(1)}`);
+    upper.push(`${x(historySpan + month).toFixed(1)},${y(centre * Math.exp(spread)).toFixed(1)}`);
+    lower.unshift(`${x(historySpan + month).toFixed(1)},${y(centre * Math.exp(-spread)).toFixed(1)}`);
   }
   const grid = [0, 0.25, 0.5, 0.75, 1].map((t) => {
     const value = Math.exp(logMin + t * (logMax - logMin));
@@ -901,22 +905,23 @@ function buildChart(points, currency) {
   }).join('');
   const firstYear = new Date(history[0].time).getFullYear();
   const lastYear = new Date(history[history.length - 1].time).getFullYear();
+  const horizonLabel = horizon < 12 ? `next ${horizon} months` : `next ${Math.round(horizon / 12)} ${horizon === 12 ? 'year' : 'years'}`;
 
   const hover = JSON.stringify(history.map((point, index) => ({
-    x: Number(x((index / steps) * 60).toFixed(1)),
+    x: Number(x((index / steps) * historySpan).toFixed(1)),
     y: Number(y(point.close).toFixed(1)),
     label: `${dateText(point.time)} · ${money(point.close, currency)}`
   }))).replace(/'/g, '&#39;');
 
-  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" data-hover='${hover}' role="img" aria-label="Monthly price history from ${firstYear} to ${lastYear} followed by a statistical five-year scenario with an 80 percent range">
-    <rect x="${x(60).toFixed(1)}" y="${top}" width="${(x(120) - x(60)).toFixed(1)}" height="${height - top - bottom}" fill="var(--surface-sunken)"/>
+  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" data-hover='${hover}' role="img" aria-label="Monthly price history from ${firstYear} to ${lastYear} followed by a statistical scenario for the ${horizonLabel} with an 80 percent range">
+    <rect x="${x(historySpan).toFixed(1)}" y="${top}" width="${(x(total) - x(historySpan)).toFixed(1)}" height="${height - top - bottom}" fill="var(--surface-sunken)"/>
     ${grid}
     <polygon points="${[...upper, ...lower].join(' ')}" fill="#eab464" opacity=".22"/>
     <path d="${historyPath}" fill="none" stroke="#12805f" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="${centrePath}" fill="none" stroke="#b8761a" stroke-width="2" stroke-dasharray="6 4"/>
-    <line x1="${x(60).toFixed(1)}" x2="${x(60).toFixed(1)}" y1="${top}" y2="${height - bottom}" stroke="var(--line-strong)" stroke-dasharray="3 4"/>
-    <text x="${x(30).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Observed · ${firstYear}–${lastYear}</text>
-    <text x="${x(90).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="#9a671e">Scenario · next 5 years</text>
+    <line x1="${x(historySpan).toFixed(1)}" x2="${x(historySpan).toFixed(1)}" y1="${top}" y2="${height - bottom}" stroke="var(--line-strong)" stroke-dasharray="3 4"/>
+    <text x="${x(historySpan / 2).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Observed · ${firstYear}–${lastYear}</text>
+    <text x="${x(historySpan + horizon / 2).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="#9a671e">${horizonLabel}</text>
   </svg>
   <div class="chart-legend">
     <span><i class="swatch swatch-history"></i>Observed monthly closes</span>
@@ -1159,6 +1164,78 @@ function toggleSaved(key) {
 
 let historyRequest = 0;
 
+let tipNode = null;
+
+function hideTip() {
+  if (tipNode) { tipNode.remove(); tipNode = null; }
+  document.querySelectorAll('.info-btn[data-open]').forEach((button) => {
+    button.removeAttribute('data-open');
+    button.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function showTip(button) {
+  hideTip();
+  const text = button.getAttribute('data-tip');
+  if (!text) return;
+  tipNode = document.createElement('div');
+  tipNode.className = 'tip';
+  tipNode.setAttribute('role', 'tooltip');
+  tipNode.textContent = text;
+  document.body.append(tipNode);
+  const rect = button.getBoundingClientRect();
+  const width = tipNode.offsetWidth;
+  const maxLeft = window.scrollX + document.documentElement.clientWidth - width - 10;
+  tipNode.style.top = `${rect.bottom + window.scrollY + 8}px`;
+  tipNode.style.left = `${Math.max(10, Math.min(rect.left + window.scrollX - 10, maxLeft))}px`;
+  button.setAttribute('data-open', '1');
+  button.setAttribute('aria-expanded', 'true');
+}
+
+/* Every explanatory line lives behind one of these: click to open, click away
+   or press Escape to close. */
+function infoTip(label, body) {
+  return `<button type="button" class="info-btn" data-tip="${esc(body)}" aria-label="${esc(label)}" aria-expanded="false">i</button>`;
+}
+
+function horizonLabel(months) {
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'}`;
+  const years = months / 12;
+  return `${years} year${years === 1 ? '' : 's'}`;
+}
+
+function scenarioCard(points, currency, months) {
+  const forecast = horizonForecast(points, months);
+  if (!forecast) return '<p class="text-[11px] text-slate-600">Not enough history for this window.</p>';
+  const pct = (value, digits = 1) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(digits)}%`;
+  const up = forecast.probUp >= 0.5;
+  const tone = up ? 'tone-up' : 'tone-down';
+  const arrow = up ? '▲' : '▼';
+  const likely = Math.round(Math.max(forecast.probUp, 1 - forecast.probUp) * 100);
+  const direction = up ? 'likely to rise' : 'likely to fall';
+  return `<div class="horizon-card">
+    <div class="horizon-top">
+      <span class="horizon-window">${horizonLabel(months)}</span>
+      <span class="horizon-prob ${tone}">${arrow} ${likely}% ${direction}</span>
+    </div>
+    <div class="horizon-main">
+      <span class="horizon-change ${tone}">${pct(forecast.change)}</span>
+      <span class="horizon-pm">± ${(forecast.halfWidth * 100).toFixed(1)}%</span>
+    </div>
+    <div class="prob-bar" role="img" aria-label="${Math.round(forecast.probUp * 100)} percent chance of a rise over ${horizonLabel(months)}">
+      <span class="prob-up" style="width:${(forecast.probUp * 100).toFixed(1)}%"></span>
+      <span class="prob-down" style="width:${((1 - forecast.probUp) * 100).toFixed(1)}%"></span>
+    </div>
+    <div class="horizon-foot">
+      <span>80% range</span>
+      <b class="tone-down">${pct(forecast.lowChange)}</b>
+      <span>to</span>
+      <b class="tone-up">${pct(forecast.highChange)}</b>
+      <span class="horizon-price">${money(forecast.low, currency)} – ${money(forecast.high, currency)}</span>
+    </div>
+  </div>`;
+}
+
 function compareOptions(current) {
   const currentKey = keyOf(current);
   return Object.entries(ASSETS).map(([type, items]) => {
@@ -1194,47 +1271,50 @@ function detailShell(item) {
       </div>
       <div class="text-right">
         <span id="liveChange" class="detail-quote-change tone-muted">Loading…</span>
-        <div id="liveAsOf" class="mt-1 text-[10px] text-slate-600"></div>
+        <div id="liveAsOf" class="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-600">
+          <span id="liveAsOfText"></span>
+          <span id="sourceTip">${infoTip('Data source', 'Loading the source line.')}</span>
+        </div>
       </div>
     </div>
-    <p id="dataLine" class="mt-2 text-[10px] leading-4 text-slate-600">Requesting price history…</p>
+    <p id="dataLine" class="sr-only">Requesting price history…</p>
 
     <section class="detail-section" aria-label="Price history and statistical scenario">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 class="detail-section-title">Five-year history &amp; scenario</h3>
+          <h3 class="flex items-center gap-1.5 detail-section-title">Scenario <span id="scenarioTip">${infoTip('What this shows', 'A statistical projection from this series: its own drift, heavily shrunk, and its realised volatility. It is not a forecast and not advice.')}</span></h3>
           <p id="chartSubtitle" class="mt-1 text-[10px] text-slate-600">Fetching monthly closes…</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <div class="segmented" role="group" aria-label="Chart range">
-            <button class="range-btn chart-range ${state.chartRange === '1y' ? 'is-on' : ''}" type="button" data-range-months="12" aria-pressed="${state.chartRange === '1y'}">1Y</button>
-            <button class="range-btn chart-range ${state.chartRange === '3y' ? 'is-on' : ''}" type="button" data-range-months="36" aria-pressed="${state.chartRange === '3y'}">3Y</button>
-            <button class="range-btn chart-range ${state.chartRange === '5y' ? 'is-on' : ''}" type="button" data-range-months="60" aria-pressed="${state.chartRange === '5y'}">5Y</button>
-          </div>
           <label class="compare-label" for="compareWith">Compare
             <select id="compareWith" class="select select-sm">
               <option value="">Nothing</option>
               ${compareOptions(item)}
             </select>
           </label>
-          <span id="scenarioTag" class="tag tag-amber">Illustrative scenario</span>
         </div>
       </div>
+      <div class="segmented mt-3" id="horizonLadder" role="group" aria-label="Prediction window">
+        ${[['1', '1M'], ['3', '3M'], ['6', '6M'], ['12', '1Y'], ['36', '3Y'], ['60', '5Y']].map(([months, label]) => `<button class="range-btn horizon-btn ${state.horizon === Number(months) ? 'is-on' : ''}" type="button" data-horizon="${months}" aria-pressed="${state.horizon === Number(months)}">${label}</button>`).join('')}
+      </div>
       <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600" data-chart>Loading price history…</div>
-      <div id="forecastStats" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
-      <p id="scenarioNote" class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
+      <div id="scenarioResult" class="mt-3"></div>
+      <div id="forecastStats" class="hidden"></div>
+
       <div id="scenarioTable" class="mt-2"></div>
     </section>
 
     <section class="detail-section detail-section-tint" aria-label="Technical regime">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <div class="text-xs font-semibold text-slate-500">Technical regime · derived from observed history</div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">Technical regime
+            <span id="patternTip">${infoTip('How the score is built', 'A composite of 3-, 6- and 12-month momentum and price position against those averages, scored out of 100. It describes the past; it is not a probability of gains.')}</span>
+          </div>
           <div id="patternRead" class="mt-1 text-lg font-bold text-slate-500">Waiting for verified history</div>
         </div>
         <div id="patternScore" class="score-ring">—</div>
       </div>
-      <p id="patternSummary" class="mt-2 text-[11px] leading-5 text-slate-500">No signal is calculated from placeholder data.</p>
+      <p id="patternSummary" class="sr-only">No signal is calculated from placeholder data.</p>
       <div id="technicalGrid" class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
     </section>
 
@@ -1389,7 +1469,7 @@ function paintHistory(item, record) {
     changeEl.textContent = record.changeText;
     changeEl.className = `detail-quote-change ${record.changePct > 0 ? 'tone-up' : record.changePct < 0 ? 'tone-down' : 'tone-flat'}`;
   }
-  setText('liveAsOf', `As of ${dateText(record.asOf)}`);
+  setText('liveAsOfText', `As of ${dateText(record.asOf)}`);
   const badge = $('detailBadge');
   if (badge) {
     badge.textContent = record.stale ? 'Saved copy' : `${points.length} monthly points`;
@@ -1401,6 +1481,8 @@ function paintHistory(item, record) {
   const volume = volumeStats(points.slice(-12));
   const volumeNote = volume ? ` · avg monthly volume ${compactNumber(volume.average)}` : '';
   setText('dataLine', `${line}${volumeNote}`);
+  const sourceTip = document.querySelector('#sourceTip .info-btn');
+  if (sourceTip) sourceTip.setAttribute('data-tip', `${line}${volumeNote}`);
 
 
   renderDetailChart(item, record);
@@ -1415,6 +1497,8 @@ function paintHistory(item, record) {
   if (readEl) readEl.className = `mt-1 text-lg font-bold ${signal.tone}`;
   setText('patternScore', String(signal.score));
   setText('patternSummary', signal.text);
+  const patternTip = document.querySelector('#patternTip .info-btn');
+  if (patternTip) patternTip.setAttribute('data-tip', signal.text);
   const grid = $('technicalGrid');
   if (grid) {
     grid.innerHTML = signal.metrics.map((metric) => `<div class="stat-cell"><div class="stat-label">${esc(metric.label)}</div><div class="stat-value">${esc(metric.value)}</div><div class="stat-note">${esc(metric.note)}</div></div>`).join('');
@@ -1489,20 +1573,26 @@ function attachCrosshair(svg) {
   svg.style.touchAction = 'pan-y';
 }
 
-function chartCaption(record, months) {
-  const prefix = months < 60 ? `last ${months} months · ` : '';
+function chartCaption(record) {
+  return `${record.points.length} monthly closes · through ${dateText(record.asOf)}${record.stale ? ' · saved copy' : ''}`;
+}
+
+/* The long explanations live in the Scenario tooltip, not on the page. */
+function scenarioTipText(record) {
   const partial = record.partial
-    ? ` · ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is in progress, so statistics use complete months only`
+    ? ` ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is still in progress, so every statistic uses complete months only.`
     : '';
-  return `${prefix}${record.points.length} monthly observations · through ${dateText(record.asOf)}${partial}${record.stale ? ' · saved copy' : ''}`;
+  return `A statistical projection from this series: its own drift, heavily shrunk, and its realised volatility. The 80% range is uncertainty, not a target.${partial} Not a forecast, not advice.`;
 }
 
 function renderDetailChart(item, record) {
   const chartNode = $('longChart');
   if (!chartNode) return;
-  setText('chartSubtitle', chartCaption(record, rangeMonths[state.chartRange] || 60));
-  // The range selector trims the drawing only; every statistic keeps the full history.
-  const months = rangeMonths[state.chartRange] || 60;
+  setText('chartSubtitle', chartCaption(record));
+  const scenarioTip = document.querySelector('#scenarioTip .info-btn');
+  if (scenarioTip) scenarioTip.setAttribute('data-tip', scenarioTipText(record));
+  // Sixty months of observed history, then the chosen projection window.
+  const months = 60;
   const view = record.points.slice(-months);
   chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
   const tag = $('scenarioTag');
@@ -1523,8 +1613,10 @@ function renderDetailChart(item, record) {
     }
   }
   showScenario(true);
-  chartNode.innerHTML = buildChart(view, record.currency);
+  chartNode.innerHTML = buildChart(view, record.currency, state.horizon);
   attachCrosshair(chartNode.querySelector('svg'));
+  const card = $('scenarioResult');
+  if (card) card.innerHTML = scenarioCard(record.points, record.currency, state.horizon);
 }
 
 function buildCompareChart(aligned, nameA, nameB) {
@@ -1926,6 +2018,14 @@ function scheduleRefresh() {
 
 /* ---------- event wiring ---------- */
 document.addEventListener('click', (event) => {
+  const tipButton = event.target.closest('.info-btn');
+  if (tipButton) {
+    event.preventDefault();
+    if (tipButton.hasAttribute('data-open')) hideTip();
+    else showTip(tipButton);
+    return;
+  }
+  if (!event.target.closest('.tip')) hideTip();
   const printButton = event.target.closest('[data-print]');
   if (printButton) {
     event.preventDefault();
@@ -1947,12 +2047,11 @@ document.addEventListener('click', (event) => {
     if (typeButton.closest('.sidebar')) $('watchlist').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
-  const rangeButton = event.target.closest('.chart-range');
-  if (rangeButton) {
-    const chosen = rangeButton.dataset.rangeMonths === '12' ? '1y' : rangeButton.dataset.rangeMonths === '36' ? '3y' : '5y';
-    state.chartRange = chosen;
-    document.querySelectorAll('.chart-range').forEach((button) => {
-      const on = button === rangeButton;
+  const horizonButton = event.target.closest('.horizon-btn');
+  if (horizonButton) {
+    state.horizon = Number(horizonButton.dataset.horizon) || 12;
+    document.querySelectorAll('.horizon-btn').forEach((button) => {
+      const on = button === horizonButton;
       button.classList.toggle('is-on', on);
       button.setAttribute('aria-pressed', String(on));
     });
@@ -1973,6 +2072,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') hideTip();
   const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
   if (!keys.includes(event.key)) return;
   const current = document.activeElement;

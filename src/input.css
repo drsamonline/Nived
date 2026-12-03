@@ -1095,6 +1095,136 @@
     overflow: visible;
   }
 
+  /* ---------- tooltip ---------- */
+  .info-btn {
+    display: inline-flex;
+    height: 15px;
+    width: 15px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    font-family: var(--font-heading);
+    font-size: 9px;
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: background .16s ease, color .16s ease, border-color .16s ease;
+  }
+
+  .info-btn:hover,
+  .info-btn[data-open] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
+  }
+
+  .tip {
+    position: absolute;
+    z-index: 60;
+    max-width: 280px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 10px 12px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* ---------- scenario result ---------- */
+  .horizon-card {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface-sunken);
+    padding: 12px 14px;
+  }
+
+  .horizon-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .horizon-window {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .horizon-prob {
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+
+  .horizon-main {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .horizon-change {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .horizon-pm {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .prob-bar {
+    display: flex;
+    height: 7px;
+    margin-top: 9px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .prob-up {
+    background: var(--color-up);
+  }
+
+  .prob-down {
+    background: var(--color-down);
+  }
+
+  .horizon-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 10.5px;
+    color: var(--ink-soft);
+  }
+
+  .horizon-foot b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .horizon-price {
+    margin-left: auto;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
   .alert-row {
     display: flex;
     flex-wrap: wrap;
@@ -1423,6 +1553,66 @@
     gap: 12px;
     margin-top: 14px;
     padding: 15px 17px;
+  }
+
+  .sponsor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .sponsor-mark {
+    display: flex;
+    height: 40px;
+    width: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--color-primary);
+    font-family: var(--font-heading);
+    font-size: 16px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .sponsor-copy {
+    min-width: 0;
+    flex: 1 1 260px;
+  }
+
+  .sponsor-kicker {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .sponsor-title {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .sponsor-line {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .sponsor-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .site-footer {

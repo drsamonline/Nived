@@ -110,6 +110,48 @@
     return { d, rising: values[values.length - 1] >= values[0], low: min, high: max, count: values.length };
   }
 
+  /* Standard normal CDF, Abramowitz-Stegun 7.1.26 (|error| < 7.5e-8). */
+  function normalCdf(z) {
+    const sign = z < 0 ? -1 : 1;
+    const x = Math.abs(z) / Math.SQRT2;
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return 0.5 * (1 + sign * y);
+  }
+
+  /**
+   * One horizon of the scenario, in the units a reader can act on: a
+   * percentage move, its 80% range, and the chance the horizon ends higher.
+   * The probability comes from the same lognormal model as the band — drift
+   * over the horizon divided by its standard deviation.
+   */
+  function horizonForecast(points, months) {
+    if (!Array.isArray(points) || points.length < 13) return null;
+    const model = forecastModel(points);
+    const spot = points[points.length - 1].close;
+    if (!Number.isFinite(spot) || spot <= 0) return null;
+    const years = months / 12;
+    const drift = model.annualDrift * years;
+    const sd = Math.max(1e-6, model.annualVol * Math.sqrt(years));
+    const centre = spot * Math.exp(drift);
+    const low = spot * Math.exp(drift - 1.28 * sd);
+    const high = spot * Math.exp(drift + 1.28 * sd);
+    return {
+      months,
+      spot,
+      centre,
+      low,
+      high,
+      change: centre / spot - 1,
+      lowChange: low / spot - 1,
+      highChange: high / spot - 1,
+      halfWidth: (high - low) / 2 / spot,
+      probUp: normalCdf(drift / sd),
+      annualVol: model.annualVol,
+      annualDrift: model.annualDrift
+    };
+  }
+
   /**
    * Align two monthly series on their common months and rebase both to 100 at
    * the first shared point, so two assets of different price and currency can
@@ -367,6 +409,6 @@ function predictionAnalogs(points, horizon) {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
     predictionAnalogs, bootstrapMedianCI, alignSeries, sparkPath,
-    searchScore, editDistance, volumeStats, checkAlert
+    searchScore, editDistance, volumeStats, checkAlert, horizonForecast, normalCdf
   };
 }));

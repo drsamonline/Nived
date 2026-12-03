@@ -182,3 +182,15 @@ Add an entry to the relevant array in `app.js`:
 ```
 
 Shares resolve to `SYMBOL.NS` automatically; set `ticker` explicitly for anything else. Fund entries need `exchange: 'MF'` and are matched to an AMFI scheme by name.
+
+## Sponsor
+
+Nived stays free, offline and accountless — no tracking, no paywall, no sign-up.
+
+| | |
+|---|---|
+| UPI (India) | `drsohilboi@ybl` — payee Dr Sohil Momin, open amount |
+| GitHub Sponsors | [github.com/sponsors/drsamonline](https://github.com/sponsors/drsamonline) |
+| Ko-fi | [ko-fi.com/matneo](https://ko-fi.com/matneo) |
+| My books | [Amazon author store](https://www.amazon.com/stores/author/B08ZT331LY/allbooks) |
+| More apps | [drsamonline.github.io](https://drsamonline.github.io/) |
