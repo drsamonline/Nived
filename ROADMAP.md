@@ -121,3 +121,7 @@ What is left: a reconciliation against NSE's published closes (1.10) — blocked
 because every second source I could find is unreachable from this sandbox —
 Prettier alongside ESLint, and an opt-in system notification for a triggered
 alert.
+
+Done in 2.9: the snapshot lost 36 kB of unused ranges and fund history, the
+service worker stopped downloading the shell twice, the duplicate "Updated"
+chip is gone, and the dead CSS/JS found by the sweep was removed.

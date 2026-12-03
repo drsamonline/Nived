@@ -26,7 +26,9 @@ found['index.html stamp'] = (html.match(/id="buildStamp">v([0-9]+\.[0-9]+)/) || 
 found['index.html meta'] = (html.match(/name="nived-build" content="([0-9]+\.[0-9]+)"/) || [])[1];
 found['app.js BUILD'] = (app.match(/const BUILD = '([0-9]+\.[0-9]+)'/) || [])[1];
 found['sw-v2.js VERSION'] = (worker.match(/const VERSION = 'nived-v([0-9]+\.[0-9]+)'/) || [])[1];
-found['sw-v2.js shell'] = [...new Set([...worker.matchAll(/\?v=([0-9]+\.[0-9]+)/g)].map((match) => match[1]))];
+// The worker no longer carries an asset list, so this is optional.
+const shellVersions = [...new Set([...worker.matchAll(/\?v=([0-9]+\.[0-9]+)/g)].map((match) => match[1]))];
+if (shellVersions.length) found['sw-v2.js shell'] = shellVersions;
 found['package.json'] = JSON.parse(pkg).version;
 
 // package.json carries a patch number; the site only tracks major.minor.

@@ -74,7 +74,7 @@ fonts/                Manrope and DM Sans, latin subsets plus a one-glyph rupee 
 icons/                app icons for the web manifest
 manifest.webmanifest  installable web app metadata
 boot.js               boot guard (kept out of the HTML so the CSP can forbid inline script)
-sw-v2.js              service worker: network-first documents, cached assets
+sw-v2.js              service worker: network-first documents, assets cached on use (nothing precached)
 sw.js                 kill switch for the v1.2 worker; unregisters itself
 scripts/fetch-market.mjs  server-side snapshot builder (Yahoo + AMFI)
 test/                 node --test suite for analytics.js

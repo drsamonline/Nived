@@ -609,7 +609,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.8';
+const BUILD = '2.9';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -1662,7 +1662,7 @@ function renderPredictionPanel(points, item, key) {
 const pulseRanges = {
   '1D': [['5d', '15m'], ['5d', '1d']],
   '1W': [['5d', '1h'], ['3mo', '1d']],
-  '1M': [['1mo', '1d'], ['3mo', '1d']],
+  '1M': [['3mo', '1d'], ['1y', '1d']],
   '1Y': [['1y', '1d'], ['3mo', '1d']]
 };
 let pulseRequest = 0;
@@ -1685,6 +1685,12 @@ async function loadPulse(range = state.pulseRange) {
   try {
     if (!fetched || !points.length) throw new Error('No closes returned');
     if (request !== pulseRequest) return;
+    // 1M is the tail of the quarterly series, so no monthly series is needed.
+    if (range === '1M' && points.length > 2) {
+      const cutoff = points[points.length - 1].time - 31 * 24 * 60 * 60 * 1000;
+      const month = points.filter((point) => point.time >= cutoff);
+      if (month.length > 2) points = month;
+    }
     // 1D means the last session, not five days of intraday bars.
     if (range === '1D' && points.length > 2) {
       const session = new Date(points[points.length - 1].time).toDateString();
@@ -1859,7 +1865,6 @@ async function loadMarketCards() {
   if (dot) dot.className = `dot ${dotTone}`;
   const sidebarDot = $('sidebarDot');
   if (sidebarDot) sidebarDot.className = `dot ${dotTone}`;
-  setText('lastUpdated', new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
   announce(statusText);
   if (!loaded) showDataProblem();
 }

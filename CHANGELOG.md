@@ -3,6 +3,21 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.9 — 3 December 2026
+
+Optimisation and cleanup pass.
+
+- The snapshot is 252 kB -> 216 kB: the two unused index ranges are gone (1M
+  now slices the quarterly series), and fund history is capped at ten years,
+  which is more than the analog study can use.
+- The service worker no longer precaches the shell. It was downloading every
+  asset a second time on the first visit; assets are cached as they are used.
+- The "Updated" chip is gone. It repeated the snapshot time already in the
+  status pill.
+- Dead code removed: an unused utility override, an unused export, a write to
+  a removed element. The version checker no longer expects an asset list the
+  worker no longer has.
+
 ## 2.8 — 3 December 2026
 
 - 1D now shows the last session rather than five days of intraday bars, so the

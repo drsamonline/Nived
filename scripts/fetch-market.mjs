@@ -28,7 +28,9 @@ const CONCURRENCY = 4;
 const INDICES = ['^NSEI', '^BSESN', '^NSEBANK', '^INDIAVIX'];
 // Every range the pulse chart offers must be here, or the button has nothing
 // to draw and falls back to a relay that will not answer.
-const INDEX_SERIES = [['5d', '1d'], ['5d', '15m'], ['5d', '1h'], ['1mo', '1d'], ['1mo', '1h'], ['3mo', '1d'], ['1y', '1d']];
+// Only the ranges the pulse chart asks for. 1M slices 3mo/1d on the client, so
+// a separate monthly series would be downloaded and never read.
+const INDEX_SERIES = [['5d', '1d'], ['5d', '15m'], ['5d', '1h'], ['3mo', '1d'], ['1y', '1d']];
 
 // Shares and ETFs resolve to SYMBOL.NS; metals and index futures carry a ticker.
 const ASSETS = [
@@ -174,7 +176,8 @@ function monthlyNav(payload) {
       months.push({ month, time: point.time, close: point.close });
     }
   });
-  return months.map(({ time, close }) => ({ time, close }));
+  // Ten years is more than the analog study can use and keeps the file small.
+  return months.slice(-120).map(({ time, close }) => ({ time, close }));
 }
 
 async function fetchFund(entry, debug, master) {

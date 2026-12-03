@@ -366,7 +366,7 @@ function predictionAnalogs(points, horizon) {
   return {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
-    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath,
+    predictionAnalogs, bootstrapMedianCI, alignSeries, sparkPath,
     searchScore, editDistance, volumeStats, checkAlert
   };
 }));
