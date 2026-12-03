@@ -1,0 +1,113 @@
+# Roadmap — exhaustive enhancement list
+
+Everything not yet built, grouped by area. Effort: **S** under an hour, **M** half a day, **L** a day or more. Items marked ✔ shipped in v1.1 or v1.2 and stay here as a record.
+
+## 1. Correctness of the numbers
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 1.1 | ✔ Adjusted closes instead of raw closes | Splits and dividends distorted momentum and volatility | done |
+| 1.2 | ✔ Pinned AMFI scheme codes, verified by name | Four schemes had been renamed; name matching was picking the wrong funds | done |
+| 1.3 | ✔ Funds keyed by name, not by a duplicated symbol | Two pairs of funds collided in the cache and in selection | done |
+| 1.4 | ✔ Delisted ticker handling (TATAMOTORS → TMCV) | One row returned no data with a generic error | done |
+| 1.5 | Bootstrap a 90% interval around every analog median | A median of 8–24 overlapping setups is noisy | M |
+| 1.6 | Report the hit rate of the bull/bear rule itself | The 1% / 58% thresholds are hand-picked and unvalidated | M |
+| 1.7 | Volume and turnover in the regime panel | Already in the payload and currently discarded | S |
+| 1.8 | INR conversion for COMEX metals (per 10 g) | Indian readers compare gold in ₹/10 g, not $/oz | M |
+| 1.9 | Market open/closed and holiday calendar (IST) | "Last close" can be a stale figure on a holiday | S |
+| 1.10 | Reconciliation against NSE/AMFI published closes | No independent check that the feed matches the exchange | M |
+
+## 2. Research features
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 2.1 | Range selector on the detail chart (1Y/3Y/5Y/10Y/Max) | Five years is hard-coded | S |
+| 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
+| 2.3 | Compare mode: two assets normalised to 100 | The most requested feature of any market dashboard | L |
+| 2.4 | Deep links (`#RELIANCE`) and restored selection | Selection dies on reload and cannot be shared | S |
+| 2.5 | Sort and filter the directory (price, change, name) | 39 rows is at the edge of what scanning handles | S |
+| 2.6 | Row sparklines | Turns a price list into a trend list | M |
+| 2.7 | Watchlist aggregates (count, average move) | The saved list is a filter, not a portfolio view | M |
+| 2.8 | Local threshold alerts via the Notification API | No server needed: check on refresh | M |
+| 2.9 | Export the detail panel as a PDF research note | Extends the print stylesheet already in place | S |
+| 2.10 | Sector view or heatmap | The sector filter exists; the view does not | M |
+
+## 3. Interface and interaction
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 3.1 | Arrow-key navigation inside the asset list | 39 Tab stops is not a list experience | S |
+| 3.2 | Persist the last selected asset and filters | Reload drops you back on the first row | S |
+| 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
+| 3.4 | Shape-accurate loading skeletons in the detail panel | Placeholders are text, not shape | S |
+| 3.5 | Sticky sub-header on mobile showing the selected asset | The detail panel is far below the list on a phone | S |
+| 3.6 | Retry with backoff and a per-widget "last tried" time | One failed fetch leaves a panel dead until refresh | S |
+| 3.7 | Fuzzy search (typo tolerance) | "Relaince" returns nothing today | S |
+| 3.8 | Empty and error illustrations | Every state is text-only | S |
+
+## 4. Accessibility
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 4.1 | ✔ 0 axe violations, `aria-current`, `aria-pressed`, list roles | 91 contrast failures in v1.0 | done |
+| 4.2 | `aria-live` announcements when a panel finishes loading | Screen-reader users get no signal | S |
+| 4.3 | Focus management when the detail panel re-renders | Focus is lost on every selection | S |
+| 4.4 | Forced-colors / Windows high-contrast pass | Not covered by the default axe run | S |
+| 4.5 | Data table alternative for the scenario band | Better than an SVG label for the range | M |
+| 4.6 | 200% zoom and 320 px reflow test | WCAG 1.4.10; the metric grid is the break point | S |
+
+## 5. Performance and reliability
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 5.1 | ✔ Server-side snapshot instead of CORS relays | The relays were why the numbers never loaded | done |
+| 5.2 | ✔ Relay memory and request de-duplication | 28 remote calls per load became 7 | done |
+| 5.3 | ✔ Rupee-only font subsets | 36 kB of Latin-Extended shipped for one glyph | done |
+| 5.4 | Cache the snapshot in the service worker | Offline currently relies on `localStorage` only | S |
+| 5.5 | Cap and evict the `localStorage` cache | A full quota silently stops caching | S |
+| 5.6 | Inline the 2 kB `theme.css` into the head | One fewer render-blocking round trip | S |
+| 5.7 | Preconnect to `raw.githubusercontent.com` | Saves a handshake on the first data request | S |
+| 5.8 | Lighthouse CI budget in the pipeline | Turns "it feels fast" into a failing check | M |
+| 5.9 | Snapshot only what is stale, not all 46 series | Wasteful once the job runs every 30 minutes | M |
+
+## 6. Repository and operations
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 6.1 | Commit the CSS build (`input.css`, `tailwind.config.js`, `package.json`) | `assets/app.css` cannot be rebuilt by anyone else | S |
+| 6.2 | Unit tests for the analytics (`node:test`) | `historicalSignal`, `predictionAnalogs`, `monthlyNav` are pure and untested | M |
+| 6.3 | Puppeteer smoke test in CI | The fixture-driven audit script, committed | M |
+| 6.4 | ESLint + Prettier + a lint job | 1,700 lines of hand-written JS with no linter | S |
+| 6.5 | `CHANGELOG.md`, one version constant | The version is written in three places | S |
+| 6.6 | `LICENCE` (MIT) and `NOTICE` | Manrope and DM Sans are OFL and need attribution; Yahoo and MFAPI terms need stating | S |
+| 6.7 | `robots.txt`, `sitemap.xml`, `404.html` | Nothing tells crawlers what this is | S |
+| 6.8 | OG/Twitter cards and a preview image | Shared links render as a bare URL | S |
+| 6.9 | README screenshots | A dashboard repo with no picture of the dashboard | S |
+| 6.10 | CSP `<meta>` and a privacy note about the relays | Relays see request URLs; say so on the page | S |
+| 6.11 | Alert when the snapshot job fails or a ticker disappears | The job failing silently leaves stale numbers | S |
+
+## 7. Coverage and content
+
+| # | Enhancement | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 7.1 | More indices: Midcap 150, Smallcap 250, sector indices | One broad index is thin for a "market" dashboard | S |
+| 7.2 | Expand from 24 shares to 50–100 | Coverage is the product | M |
+| 7.3 | Add Tata Motors Passenger Vehicles (TMPV) alongside TMCV | The demerger left one of the two listed halves out | S |
+| 7.4 | Macro panel: repo rate, CPI, IIP from RBI | Today it is a link, not data | M |
+| 7.5 | Company fundamentals (P/E, market cap) | Needs a new source — a scope decision, not a task | L |
+| 7.6 | Hindi and Marathi interface strings | An India-first product with English-only chrome | M |
+
+## 8. Deliberately not doing
+
+- **Server-side anything beyond the data job.** A database brings hosting, auth and a privacy policy; the snapshot in a branch is enough.
+- **A single-number price prediction.** The band and the analog study are already at the edge of honest; a point forecast would be false precision.
+- **Login or cloud-synced watchlists.** `localStorage` plus CSV export covers the real need.
+- **A fourth CORS relay.** Three is already too many; the fix was removing the dependency, not adding to it.
+
+## If you do five things next
+
+1. Commit the CSS build (6.1) — without it the repo cannot be maintained by anyone else.
+2. Add unit tests for the analytics (6.2) — the numbers are now correct and should stay that way.
+3. Alert on snapshot failure (6.11) — silent staleness is the one failure mode left.
+4. Deep links and persisted selection (2.4, 3.2) — the cheapest UX win.
+5. LICENCE + NOTICE (6.6) — the fonts are redistributed without attribution.

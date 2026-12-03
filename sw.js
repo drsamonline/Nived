@@ -1,12 +1,12 @@
 /* Nived service worker — caches the app shell so repeat visits work offline.
    Market data calls go to third-party hosts and are never cached here. */
-const VERSION = 'nived-v1.1';
+const VERSION = 'nived-v1.2';
 const SHELL = [
   './',
   './index.html',
-  './theme.css?v=1.1',
-  './assets/app.css?v=1.1',
-  './app.js?v=1.1',
+  './theme.css?v=1.2',
+  './assets/app.css?v=1.2',
+  './app.js?v=1.2',
   './manifest.webmanifest',
   './fonts/dm-sans-latin.woff2',
   './fonts/manrope-latin.woff2',

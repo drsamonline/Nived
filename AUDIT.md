@@ -1,4 +1,4 @@
-# Audit — v1.1 (3 December 2026)
+# Audit — v1.2 (3 December 2026)
 
 A review of the dashboard against accessibility, performance, analytics-correctness and interface criteria. Every finding below was reproduced before it was fixed; every fix was re-measured after.
 
@@ -25,6 +25,22 @@ A review of the dashboard against accessibility, performance, analytics-correctn
 | 8 | Low | Operations | Assets were unversioned and the page carried no build stamp, so a stale cached copy was invisible. | Fixed — `?v=` query strings, service worker version bumped, footer stamp added. |
 | 9 | Low | Accessibility | List selection used `aria-pressed`; the range buttons exposed no pressed state; tabs had no `aria-controls`. | Fixed — `aria-current` for selection, `aria-pressed` on range buttons, `aria-controls` on tabs, `role="list"`/`listitem` on the directory. |
 | 10 | Low | Interface | Panels stretched to the height of the tallest sibling, leaving dead space; the hero carried unused vertical room; the save control was too faint to read as interactive. | Fixed — panels size to content, hero tightened, star darkened. |
+
+## v1.2 — the numbers did not load
+
+Reported symptom: no prices, no indices, no history. The cause was structural, not cosmetic.
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| 11 | Critical | The page depended on three public CORS relays. `corsproxy.io` now requires a key, and AllOrigins and CodeTabs rate-limit hard, so on a real network every series failed. Yahoo itself sends no CORS headers, so no relay means no data at all. | Fixed — a GitHub Actions job fetches every series server-side every 30 minutes and publishes `data/market.json` to the `data` branch. The page reads it from `raw.githubusercontent.com` (CORS-enabled, CDN-cached) and falls back to a same-origin copy. The relays are now only a last resort. |
+| 12 | Critical | Fund name matching picked the wrong schemes: "HDFC Index Fund NIFTY 50" resolved to *HDFC NIFTY Next 50*, "UTI Nifty 50 Index Fund" to *UTI Nifty Midcap 150 Quality 50*, and "Nippon India Growth Fund" to *Nippon India Yearly Interval Fund Series 1*. The dashboard would have shown one fund's NAV under another fund's name. | Fixed — each fund is pinned to an AMFI code and verified against the scheme name before use; name matching remains only as a fallback with a contiguous-phrase rule. All 9 resolve correctly. |
+| 13 | High | Three of the nine schemes had been renamed by their AMCs (Nippon India Growth Fund → Large Cap, SBI Bluechip → Large Cap, HDFC Mid-Cap Opportunities → HDFC Mid Cap), so the directory listed funds that no longer existed. | Fixed — names updated to the current AMFI names. |
+| 14 | High | Two pairs of funds shared a `symbol` string. The history cache, the saved list and row selection were keyed on it, so clicking "HDFC Mid Cap" could open "HDFC Nifty 50 Index". | Fixed — funds are keyed by name and the symbols are distinct. |
+| 15 | High | `TATAMOTORS.NS` no longer resolves: the 2025 demerger split it into TMCV and TMPV. The row showed a generic failure. | Fixed — the entry points at TMCV.NS and says so; a missing symbol now gets its own message. |
+| 16 | Medium | Charts used raw closes, so a split or large dividend distorted momentum, RSI and the analog study. | Fixed — adjusted closes are preferred whenever the feed provides them. |
+| 17 | Low | A failed fetch left no way to tell a blocked provider from a broken page. | Fixed — the status pill names the snapshot and its time, and each panel states its own source. |
+
+Verified after the change, with no interception and no fixtures: NIFTY 25,668.30 · SENSEX 84,064.22 · VIX 15.11 · Reliance ₹1,345.10 · gold $3,692.80 · Parag Parikh ₹97.44 · ICICI Balanced Advantage ₹91.59, all 9 funds on their correct schemes, 6 technical cells and a chart for each, no console or page errors. The published snapshot holds 34 price series and 9 funds, 0 missing.
 
 ## Measured before and after
 

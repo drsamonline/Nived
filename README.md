@@ -4,7 +4,7 @@ A static, browser-only market research workspace for Indian markets. There is no
 
 Live site: **https://drsamonline.github.io/Nived/**
 
-The v1.1 review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.md).
+The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.md). What is not built yet is in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -22,8 +22,26 @@ The v1.1 review — what was found, fixed and left alone — is in [AUDIT.md](AU
 
 | Data | Source | Notes |
 | --- | --- | --- |
-| Share, index, ETF and futures prices | Yahoo Finance chart feed | Requested through a public CORS relay, because the provider does not send CORS headers to browsers. May be rate-limited, delayed or blocked. |
-| Mutual-fund NAV history | AMFI data published by MFAPI | The scheme is matched by name at runtime and the matched AMFI scheme name and code are shown in the panel. |
+| Share, index, ETF and futures prices | Yahoo Finance chart feed | Fetched **server-side** by `scripts/fetch-market.mjs` in GitHub Actions, because Yahoo sends no CORS headers to browsers. |
+| Mutual-fund NAV history | AMFI data published by MFAPI | Fetched server-side too, with each scheme pinned to its AMFI code and verified by name. |
+
+### Where the numbers come from
+
+```
+GitHub Actions (every 30 min)
+  scripts/fetch-market.mjs
+    → Yahoo Finance: 4 index series + 30 asset series
+    → MFAPI: 9 AMFI schemes, pinned by code
+    → data/market.json  (≈150 kB)
+    → force-pushed as a single commit to the `data` branch
+
+Browser
+  raw.githubusercontent.com/.../data/market.json   ← primary (CORS-enabled, CDN-cached)
+  data/market.json                                 ← copy committed with the site
+  public CORS relays + Yahoo direct                ← last resort
+```
+
+The dashboard therefore needs no third-party call at runtime and no API key. The status pill shows which snapshot is in use and when it was taken; a snapshot older than six hours is labelled as a saved copy.
 | Reference links | Google Finance, MSN Money, RBI, NSE, BSE, AMFI, MFAPI | Research links only — not feeds. |
 
 Nothing is fabricated. When a provider does not answer, the dashboard says so and shows no numbers in its place. Recent responses are cached in `localStorage` (30 minutes for prices, 12 hours for NAV) and clearly labelled as a saved copy when used offline.
