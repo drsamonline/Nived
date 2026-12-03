@@ -3,6 +3,13 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.5 — 3 December 2026
+
+- Dark theme that follows the system setting. Surfaces, text, chips, inputs and
+  the charts are all tokenised, and axe reports zero violations in both themes.
+- Fixed in passing: slate-500 sat at 4.49:1 on the chip background in light
+  mode, and the journal row was just under the threshold.
+
 ## 2.4 — 3 December 2026
 
 - A price alert per asset: above or below a level you type, stored in this

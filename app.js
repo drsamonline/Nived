@@ -603,7 +603,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.4';
+const BUILD = '2.5';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -891,7 +891,7 @@ function buildChart(points, currency) {
   const grid = [0, 0.25, 0.5, 0.75, 1].map((t) => {
     const value = Math.exp(logMin + t * (logMax - logMin));
     const label = value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value.toFixed(value < 10 ? 1 : 0);
-    return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="#eef2f0" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#94a3a0">${currency === 'INR' ? '₹' : '$'}${label}</text>`;
+    return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${currency === 'INR' ? '₹' : '$'}${label}</text>`;
   }).join('');
   const firstYear = new Date(history[0].time).getFullYear();
   const lastYear = new Date(history[history.length - 1].time).getFullYear();
@@ -903,13 +903,13 @@ function buildChart(points, currency) {
   }))).replace(/'/g, '&#39;');
 
   return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" data-hover='${hover}' role="img" aria-label="Monthly price history from ${firstYear} to ${lastYear} followed by a statistical five-year scenario with an 80 percent range">
-    <rect x="${x(60).toFixed(1)}" y="${top}" width="${(x(120) - x(60)).toFixed(1)}" height="${height - top - bottom}" fill="#fffaf0"/>
+    <rect x="${x(60).toFixed(1)}" y="${top}" width="${(x(120) - x(60)).toFixed(1)}" height="${height - top - bottom}" fill="var(--surface-sunken)"/>
     ${grid}
     <polygon points="${[...upper, ...lower].join(' ')}" fill="#eab464" opacity=".22"/>
     <path d="${historyPath}" fill="none" stroke="#12805f" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="${centrePath}" fill="none" stroke="#b8761a" stroke-width="2" stroke-dasharray="6 4"/>
-    <line x1="${x(60).toFixed(1)}" x2="${x(60).toFixed(1)}" y1="${top}" y2="${height - bottom}" stroke="#cbd5d1" stroke-dasharray="3 4"/>
-    <text x="${x(30).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="#64748b">Observed · ${firstYear}–${lastYear}</text>
+    <line x1="${x(60).toFixed(1)}" x2="${x(60).toFixed(1)}" y1="${top}" y2="${height - bottom}" stroke="var(--line-strong)" stroke-dasharray="3 4"/>
+    <text x="${x(30).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Observed · ${firstYear}–${lastYear}</text>
     <text x="${x(90).toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="10" fill="#9a671e">Scenario · next 5 years</text>
   </svg>
   <div class="chart-legend">
@@ -1214,7 +1214,7 @@ function detailShell(item) {
           <span id="scenarioTag" class="tag tag-amber">Illustrative scenario</span>
         </div>
       </div>
-      <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600">Loading price history…</div>
+      <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600" data-chart>Loading price history…</div>
       <div id="forecastStats" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
       <p id="scenarioNote" class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
       <div id="scenarioTable" class="mt-2"></div>
@@ -1532,7 +1532,7 @@ function buildCompareChart(aligned, nameA, nameB) {
   const path = (field) => aligned.index.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point[field]).toFixed(1)}`).join(' ');
   const grid = [0, 0.5, 1].map((t) => {
     const value = min + t * (max - min);
-    return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="#eef2f0" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#5b6b76">${value.toFixed(0)}</text>`;
+    return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#5b6b76">${value.toFixed(0)}</text>`;
   }).join('');
   const format = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
   const hover = JSON.stringify(aligned.index.map((point, index) => ({
@@ -1642,7 +1642,7 @@ function renderPredictionPanel(points, item, key) {
     const period = new Date(Date.UTC(Math.floor(row.anchorMonth / 12), row.anchorMonth % 12, 1)).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     const outcome = row.outcome === undefined ? 'Pending' : `${row.hit ? 'Matched' : 'Missed'} · ${signedPct(row.outcome * 100, 1)}`;
     const tone = row.outcome === undefined ? 'text-slate-600' : row.hit ? 'tone-up' : 'tone-down';
-    return `<div class="journal-row"><span class="text-slate-500">${period} · <strong class="text-slate-700">${row.call}</strong></span><span class="${tone}">${outcome}</span></div>`;
+    return `<div class="journal-row"><span class="text-slate-600">${period} · <strong class="text-slate-700">${row.call}</strong></span><span class="${tone}">${outcome}</span></div>`;
   }).join('')}</div>`;
 }
 

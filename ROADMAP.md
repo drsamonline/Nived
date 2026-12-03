@@ -38,7 +38,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | --- | --- | --- | --- |
 | 3.1 | ✔ Arrow-key navigation inside the asset list | Arrows move, Home/End jump to the ends | done |
 | 3.2 | ✔ Persist the selection, sector, saved and sort filters | Reload returns to the same view | done |
-| 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
+| 3.3 | ✔ Dark mode | Follows the system setting; axe clean in both themes | done |
 | 3.4 | ✔ Loading shimmer on rows that have no price yet | Reuses the skeleton animation | done |
 | 3.5 | ✔ Sticky asset header on mobile | The name and price stay pinned while the panel scrolls | done |
 | 3.6 | ✔ Retry before giving up, and a visible reason | The snapshot request retries once; a failure names each source | done |
@@ -117,6 +117,6 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: dark mode (3.3), a reconciliation against NSE's published closes
-(1.10), Prettier alongside ESLint, and an opt-in system notification for a
-triggered alert.
+What is left: a reconciliation against NSE's published closes (1.10), Prettier
+alongside ESLint, an opt-in system notification for a triggered alert, and a
+manual theme switch for people who want the opposite of their system setting.

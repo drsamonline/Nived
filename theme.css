@@ -56,4 +56,46 @@
   --radius: 0.875rem;
   --shadow-sm: 0 1px 2px rgba(17, 38, 50, .04), 0 6px 16px rgba(17, 38, 50, .035);
   --shadow-md: 0 2px 4px rgba(17, 38, 50, .05), 0 14px 34px rgba(17, 38, 50, .07);
+
+  /* Semantic surfaces, so a theme is one block of overrides. */
+  --surface: #ffffff;
+  --surface-sunken: #f6f9f8;
+  --surface-raised: #fbfcfc;
+  --line: #eef2f1;
+  --line-strong: #e3e9ec;
+  --ink: #1b2c37;
+  --ink-muted: #55666f;
+  --ink-soft: #5b6b76;
+  --chip: #f1f4f6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0d161b;
+    --color-surface: #16232b;
+    --color-text: #e4edf1;
+    --color-muted: #9db0bb;
+    --color-border: #253741;
+    --color-primary: #2ea88a;
+    --color-primary-dark: #249c7f;
+    --color-primary-soft: #16302a;
+    --color-up: #43c39a;
+    --color-down: #ef7f8a;
+    --color-amber: #e0b062;
+
+    --surface: #16232b;
+    --surface-sunken: #1b2a33;
+    --surface-raised: #131f26;
+    --line: #24343e;
+    --line-strong: #2c3f4a;
+    --ink: #e4edf1;
+    --ink-muted: #b3c4cd;
+    --ink-soft: #a3b6c0;
+    --chip: #22323b;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 16px rgba(0, 0, 0, .25);
+    --shadow-md: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 34px rgba(0, 0, 0, .3);
+  }
+
+  color-scheme: dark;
 }
