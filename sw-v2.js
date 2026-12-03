@@ -1,17 +1,17 @@
-/* Nived service worker (v1.6).
+/* Nived service worker (v1.7).
  *
  * Documents are network-first: a deploy must reach the user on the next load,
  * not two loads later. Versioned assets are cache-first, because their URL
  * changes with the release. Market data comes from the data branch and is
  * cached separately with a short lifetime.
  */
-const VERSION = 'nived-v1.6';
+const VERSION = 'nived-v1.7';
 const SHELL = [
   './index.html',
-  './theme.css?v=1.6',
-  './assets/app.css?v=1.6',
-  './analytics.js?v=1.6',
-  './app.js?v=1.6',
+  './theme.css?v=1.7',
+  './assets/app.css?v=1.7',
+  './analytics.js?v=1.7',
+  './app.js?v=1.7',
   './manifest.webmanifest',
   './fonts/dm-sans-latin.woff2',
   './fonts/manrope-latin.woff2',

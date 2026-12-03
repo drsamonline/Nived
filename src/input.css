@@ -1162,6 +1162,14 @@
     padding: 8px 9px;
   }
 
+  .analog-interval {
+    display: block;
+    margin-top: 3px;
+    font-size: 9px;
+    line-height: 1.35;
+    color: #55666f;
+  }
+
   .analog-cell span {
     display: block;
     font-size: 10px;

@@ -17,6 +17,7 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
   - a historical-pattern outlook by horizon (1, 3, 6, 12 months) with a browser-local call journal;
   - a walk-forward analog study of similar past setups.
 - **Saved assets and CSV export** — star any row to keep it in this browser; export the current group as CSV.
+- **A populated directory** — every row shows its latest close and month-to-date change from the snapshot, sortable by name, price or change. The sector, saved and sort filters survive a reload.
 
 ## Data sources and limits
 
@@ -115,6 +116,9 @@ npm run test:smoke   # browser smoke test against data/market.json
 
 - `test/analytics.test.js` — 17 cases over the price-series analytics and the
   AMFI scheme matcher, including the cases that once matched the wrong fund.
+- `test/intervals.test.js` — the bootstrap interval beside each analog median:
+  it brackets the median, never jitters between calls, and declines to guess
+  from too few values.
 - `test/smoke.test.js` — loads the real page in Chrome with every external
   request blocked, so it must render from the committed snapshot: index value,
   price, 24 rows, six technical cells, a chart, a working deep link, no page

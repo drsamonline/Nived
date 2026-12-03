@@ -516,6 +516,7 @@ const KEY = {
   fund: 'nived.fund.v4:',
   saved: 'nived.saved.v1',
   selection: 'nived.selection.v1',
+  filters: 'nived.filters.v1',
   journal: 'nived.journal.v1'
 };
 const CHART_TTL = 30 * 60 * 1000;
@@ -595,7 +596,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.6';
+const BUILD = '1.7';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -758,6 +759,7 @@ const state = {
   saved: new Set(readJSON(KEY.saved) || []),
   announce: true,
   savedOnly: false,
+  sort: 'name',
   history: new Map(),
   pulseRange: '1M',
   prediction: null
@@ -766,6 +768,26 @@ const keyOf = (item) => (item.exchange === 'MF' ? `fund:${item.name}` : `market:
 const keyFromUrl = () => {
   try { return decodeURIComponent((location.hash || '').replace(/^#/, '')) || null; } catch (error) { return null; }
 };
+function rememberFilters() {
+  writeJSON(KEY.filters, { sector: $('sectorFilter').value, savedOnly: state.savedOnly, sort: state.sort });
+}
+
+function applyFilters() {
+  const saved = readJSON(KEY.filters) || {};
+  if (saved.sort && $('sortBy')) { $('sortBy').value = saved.sort; state.sort = saved.sort; }
+  state.savedOnly = Boolean(saved.savedOnly);
+  const button = $('watchlistFilter');
+  if (button) {
+    button.setAttribute('aria-pressed', String(state.savedOnly));
+    button.classList.toggle('is-on', state.savedOnly);
+    button.textContent = state.savedOnly ? '★ Saved only' : '☆ Saved';
+  }
+  if (saved.sector && saved.sector !== 'all') {
+    const exists = [...$('sectorFilter').options].some((option) => option.value === saved.sector);
+    if (exists) $('sectorFilter').value = saved.sector;
+  }
+}
+
 function rememberSelection(key) {
   writeJSON(KEY.selection, key);
   try { history.replaceState(null, '', `#${encodeURIComponent(key)}`); } catch (error) { /* file:// */ }
@@ -921,15 +943,73 @@ function rowHtml(item) {
   </div>`;
 }
 
+function sortValue(item, field) {
+  const record = state.history.get(keyOf(item));
+  if (field === 'price') return record ? record.points[record.points.length - 1].close : -Infinity;
+  if (field === 'change') return record ? record.changePct : -Infinity;
+  return 0;
+}
+
+function sortItems(items) {
+  const mode = ($('sortBy') || {}).value || 'name';
+  if (mode === 'name') return items;
+  const [field, direction] = mode.split('-');
+  return [...items].sort((a, b) => {
+    const left = sortValue(a, field);
+    const right = sortValue(b, field);
+    // Rows without data stay at the bottom in either direction.
+    if (left === -Infinity && right === -Infinity) return a.name.localeCompare(b.name);
+    if (left === -Infinity) return 1;
+    if (right === -Infinity) return -1;
+    return direction === 'asc' ? left - right : right - left;
+  });
+}
+
+async function primeQuotes() {
+  const snapshot = await loadSnapshot();
+  if (!snapshot) return;
+  let added = 0;
+  Object.values(ASSETS).flat().forEach((item) => {
+    const key = keyOf(item);
+    if (state.history.has(key)) return;
+    let points = null;
+    let currency = 'INR';
+    let meta = {};
+    if (item.exchange === 'MF') {
+      const fund = snapshot.funds && snapshot.funds[item.name];
+      if (!fund || !Array.isArray(fund.points)) return;
+      points = fund.points;
+      meta = { source: 'AMFI NAV history (snapshot)', schemeName: fund.schemeName, schemeCode: fund.schemeCode };
+    } else {
+      const payload = snapshot.series && snapshot.series[item.ticker] && snapshot.series[item.ticker]['5y|1mo'];
+      if (!payload) return;
+      const parsed = pointsFromChart(payload);
+      if (!parsed.points.length) return;
+      points = parsed.points;
+      currency = (parsed.result.meta && parsed.result.meta.currency) || (item.exchange === 'COMEX' ? 'USD' : 'INR');
+      meta = { source: 'Yahoo Finance snapshot · adjusted monthly closes' };
+    }
+    if (points.length < 2) return;
+    const savedAt = snapshot.generatedAt || Date.now();
+    state.history.set(key, buildRecord(item, points, currency, {
+      ...meta,
+      savedAt,
+      stale: Date.now() - savedAt > SNAPSHOT_TTL
+    }));
+    added += 1;
+  });
+  if (added) renderList();
+}
+
 function renderList() {
   const query = (searchEl.value || '').trim().toLowerCase();
   const sector = $('sectorFilter').value;
-  const items = ASSETS[state.type].filter((item) => {
+  const items = sortItems(ASSETS[state.type].filter((item) => {
     const haystack = `${item.name} ${item.symbol} ${item.type}`.toLowerCase();
     const sectorOk = sector === 'all' || sectorOf(item) === sector;
     const savedOk = !state.savedOnly || state.saved.has(keyOf(item));
     return haystack.includes(query) && sectorOk && savedOk;
-  });
+  }));
   $('assetCount').textContent = `${items.length} of ${ASSETS[state.type].length} assets`;
   if (!items.length) {
     const reason = state.savedOnly && !query
@@ -1224,7 +1304,7 @@ function paintHistory(item, record) {
   const analogGrid = $('analogGrid');
   if (analogGrid) {
     analogGrid.innerHTML = analogs.cells.length
-      ? analogs.cells.map((cell) => `<div class="analog-cell"><span>${esc(cell.label)}</span><strong class="${cell.tone}">${esc(cell.value)}</strong><span>${esc(cell.note)}</span></div>`).join('')
+      ? analogs.cells.map((cell) => `<div class="analog-cell"><span>${esc(cell.label)}</span><strong class="${cell.tone}">${esc(cell.value)}</strong><span>${esc(cell.note)}</span>${cell.interval ? `<span class="analog-interval">${esc(cell.interval)}</span>` : ''}</div>`).join('')
       : '<p class="text-[11px] text-slate-600">Not enough history for this study.</p>';
   }
 
@@ -1588,13 +1668,22 @@ window.addEventListener('hashchange', () => {
 });
 
 searchEl.addEventListener('input', renderList);
-$('sectorFilter').addEventListener('change', renderList);
+$('sectorFilter').addEventListener('change', () => { rememberFilters(); renderList(); });
+const sortSelect = $('sortBy');
+if (sortSelect) {
+  sortSelect.addEventListener('change', () => {
+    state.sort = sortSelect.value;
+    rememberFilters();
+    renderList();
+  });
+}
 
 $('watchlistFilter').addEventListener('click', (event) => {
   state.savedOnly = !state.savedOnly;
   event.currentTarget.setAttribute('aria-pressed', String(state.savedOnly));
   event.currentTarget.classList.toggle('is-on', state.savedOnly);
   event.currentTarget.textContent = state.savedOnly ? '★ Saved only' : '☆ Saved';
+  rememberFilters();
   renderList();
 });
 
@@ -1684,6 +1773,7 @@ function marketState() {
 
 setText('todayLabel', `${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })} · ${marketState()}`);
 updateSectorOptions();
+applyFilters();
 const openingKey = keyFromUrl() || readJSON(KEY.selection);
 if (!openingKey || !selectAsset(openingKey)) {
   state.selected = ASSETS.stocks[0];
@@ -1693,6 +1783,7 @@ if (!openingKey || !selectAsset(openingKey)) {
 loadMarketCards();
 loadPulse('1M');
 loadRegime();
+primeQuotes();
 scheduleRefresh();
 
 window.nivedAppReady = true;

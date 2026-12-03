@@ -9,6 +9,38 @@
   else root.NivedAnalytics = api;
 }(typeof self !== 'undefined' ? self : this, function () {
   const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+  /* A deterministic PRNG, so a resample gives the same interval on every
+     refresh instead of jittering between page loads. */
+  function seededRandom(seed) {
+    let value = seed >>> 0;
+    return () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
+  /**
+   * Percentile bootstrap of the median. With 8-24 overlapping setups the
+   * median alone reads more certain than it is, so every analog cell carries
+   * an interval beside it.
+   */
+  function bootstrapMedianCI(values, { confidence = 0.9, samples = 400, seed = 7 } = {}) {
+    if (!Array.isArray(values) || values.length < 3) return null;
+    const random = seededRandom(seed + values.length * 131);
+    const medians = [];
+    for (let sample = 0; sample < samples; sample += 1) {
+      const resample = [];
+      for (let i = 0; i < values.length; i += 1) resample.push(values[Math.floor(random() * values.length)]);
+      resample.sort((a, b) => a - b);
+      medians.push(resample[Math.floor(resample.length / 2)]);
+    }
+    medians.sort((a, b) => a - b);
+    const tail = (1 - confidence) / 2;
+    const low = medians[Math.floor(tail * samples)];
+    const high = medians[Math.min(samples - 1, Math.ceil((1 - tail) * samples) - 1)];
+    return { low, high, confidence, samples };
+  }
   const mean = (values) => (values.length ? sum(values) / values.length : 0);
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -153,10 +185,13 @@ function historicalAnalogs(points, current) {
     const values = pool.map((row) => row.forward[index]).sort((a, b) => a - b);
     const median = values[Math.floor(values.length / 2)];
     const upShare = pool.filter((row) => row.forward[index] > 0).length / pool.length;
+    const interval = bootstrapMedianCI(values);
+    const format = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
     return {
       label,
-      value: `${median >= 0 ? '+' : '−'}${Math.abs(median * 100).toFixed(1)}% median`,
+      value: `${format(median)} median`,
       note: `${Math.round(upShare * 100)}% positive · ${pool.length} matches`,
+      interval: interval ? `90% interval ${format(interval.low)} to ${format(interval.high)}` : '',
       tone: median >= 0 ? 'tone-up' : 'tone-down'
     };
   });
@@ -212,6 +247,6 @@ function predictionAnalogs(points, horizon) {
   return {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
-    predictionAnalogs
+    predictionAnalogs, bootstrapMedianCI, seededRandom
   };
 }));

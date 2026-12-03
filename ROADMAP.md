@@ -10,7 +10,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 1.2 | ✔ Pinned AMFI scheme codes, verified by name | Four schemes had been renamed; name matching was picking the wrong funds | done |
 | 1.3 | ✔ Funds keyed by name, not by a duplicated symbol | Two pairs of funds collided in the cache and in selection | done |
 | 1.4 | ✔ Delisted ticker handling (TATAMOTORS → TMCV) | One row returned no data with a generic error | done |
-| 1.5 | Bootstrap a 90% interval around every analog median | A median of 8–24 overlapping setups is noisy | M |
+| 1.5 | ✔ Bootstrap a 90% interval around every analog median | Deterministic resample, shown under each cell | done |
 | 1.6 | Report the hit rate of the bull/bear rule itself | The 1% / 58% thresholds are hand-picked and unvalidated | M |
 | 1.7 | Volume and turnover in the regime panel | Already in the payload and currently discarded | S |
 | 1.8 | INR conversion for COMEX metals (per 10 g) | Indian readers compare gold in ₹/10 g, not $/oz | M |
@@ -25,7 +25,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
 | 2.3 | Compare mode: two assets normalised to 100 | The most requested feature of any market dashboard | L |
 | 2.4 | Deep links (`#RELIANCE`) and restored selection | Selection dies on reload and cannot be shared | S |
-| 2.5 | Sort and filter the directory (price, change, name) | 39 rows is at the edge of what scanning handles | S |
+| 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
 | 2.6 | Row sparklines | Turns a price list into a trend list | M |
 | 2.7 | Watchlist aggregates (count, average move) | The saved list is a filter, not a portfolio view | M |
 | 2.8 | Local threshold alerts via the Notification API | No server needed: check on refresh | M |
@@ -37,7 +37,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | # | Enhancement | Why it matters | Effort |
 | --- | --- | --- | --- |
 | 3.1 | Arrow-key navigation inside the asset list | 39 Tab stops is not a list experience | S |
-| 3.2 | Persist the last selected asset and filters | Reload drops you back on the first row | S |
+| 3.2 | ✔ Persist the selection, sector, saved and sort filters | Reload returns to the same view | done |
 | 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
 | 3.4 | Shape-accurate loading skeletons in the detail panel | Placeholders are text, not shape | S |
 | 3.5 | Sticky sub-header on mobile showing the selected asset | The detail panel is far below the list on a phone | S |
@@ -106,11 +106,12 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 ## If you do five things next
 
-1. Persist the sector and saved filters (3.2) — selection already survives a reload.
-2. Compare mode, two assets normalised to 100 (2.3) — the biggest missing feature.
-3. Sort and filter controls on the directory (2.5) — 39 rows is at the edge of scanning.
-4. Bootstrap intervals on the analog medians (1.5) — the last honesty gap in the analysis.
-5. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
+1. Compare mode, two assets normalised to 100 (2.3) — the biggest missing feature.
+2. Row sparklines (2.6) — the snapshot already holds 60 points per asset.
+3. Market open/closed is there; add the holiday calendar (1.9).
+4. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
+5. Export the detail panel as a PDF research note (2.9).
 
 Done since the list was written: CSS build sources (6.1), unit tests (6.2),
-licences (6.6), the CI smoke test (6.3) and the snapshot alert (6.11).
+licences (6.6), the CI smoke test (6.3), the snapshot alert (6.11), filter
+persistence (3.2), directory sorting (2.5) and the bootstrap intervals (1.5).
