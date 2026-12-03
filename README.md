@@ -1,5 +1,11 @@
 # Nived — India Market Intelligence
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="Nived — A static, browser-only market research workspace for Indian markets — index dashboard, regime read, 24 shares and 9 funds with scenario bands and a call journal." width="100%">
+</p>
+<!-- visual:end -->
+
 A static, browser-only market research workspace for Indian markets. There is no build step and no server: plain HTML, CSS and JavaScript that GitHub Pages can serve directly.
 
 Live site: **https://drsamonline.github.io/Nived/**
