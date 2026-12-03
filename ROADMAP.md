@@ -28,7 +28,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
 | 2.6 | ✔ Row sparklines | 24 points per row, coloured by direction, from the snapshot | done |
 | 2.7 | ✔ Saved-list summary | Count, average month-to-date move, up and down counts | done |
-| 2.8 | Local threshold alerts via the Notification API | No server needed: check on refresh | M |
+| 2.8 | ✔ Local price alerts | Above or below a level, per asset, checked on load and refresh. System notifications are not requested | done |
 | 2.9 | ✔ Print the detail panel as a research note | A PDF button prints the note alone | done |
 | 2.10 | Sector view or heatmap | The sector filter exists; the view does not | M |
 
@@ -117,5 +117,6 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: dark mode (3.3), local price alerts (2.8), a reconciliation
-against NSE's published closes (1.10), and Prettier alongside ESLint.
+What is left: dark mode (3.3), a reconciliation against NSE's published closes
+(1.10), Prettier alongside ESLint, and an opt-in system notification for a
+triggered alert.

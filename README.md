@@ -1,11 +1,5 @@
 # Nived — India Market Intelligence
 
-<!-- visual:start -->
-<p align="center">
-  <img src="assets/readme/card.svg" alt="Nived — A static, browser-only market research workspace for Indian markets — index dashboard, regime read, 24 shares and 9 funds with scenario bands and a call journal." width="100%">
-</p>
-<!-- visual:end -->
-
 A static, browser-only market research workspace for Indian markets. There is no build step and no server: plain HTML, CSS and JavaScript that GitHub Pages can serve directly.
 
 Live site: **https://drsamonline.github.io/Nived/**
@@ -27,6 +21,7 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
 - **A populated directory** — every row shows its latest close, month-to-date change and a sparkline of its recent path, sortable by name, price or change. The sector, saved and sort filters survive a reload, and a saved list reports its own count and average move.
 - **Forgiving search** — a substring, a word prefix, or one typo ("relaince") still finds the asset.
 - **Chart range** — 1Y, 3Y or 5Y on the detail chart; statistics always use the full history.
+- **Price alerts** — set an above or below level per asset; it is kept in this browser and checked whenever the panel loads or you refresh.
 - **Print or save as PDF** — the PDF button in the detail panel prints the research note alone: price, source line, chart, technicals and the disclaimer, without the rest of the page.
 
 ## Data sources and limits

@@ -58,6 +58,17 @@
   }
 
   /**
+   * A price alert fires when the latest close crosses the level in the chosen
+   * direction. Kept pure so the rule is testable and identical everywhere.
+   */
+  function checkAlert(alert, value) {
+    if (!alert || !Number.isFinite(value) || !Number.isFinite(alert.price)) return null;
+    if (alert.direction === 'above' && value >= alert.price) return 'above';
+    if (alert.direction === 'below' && value <= alert.price) return 'below';
+    return null;
+  }
+
+  /**
    * Volume context: the average and how much of it came on up days. Returns
    * null when the series carries no volume, so a panel can stay quiet rather
    * than show a zero.
@@ -356,6 +367,6 @@ function predictionAnalogs(points, horizon) {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
     predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath,
-    searchScore, editDistance, volumeStats
+    searchScore, editDistance, volumeStats, checkAlert
   };
 }));

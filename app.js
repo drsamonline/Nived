@@ -492,7 +492,7 @@ const ASSETS = {
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
   historicalAnalogs, predictionAnalogs, monthNumber, pickScheme, monthlyNav,
-  alignSeries, sparkPath, searchScore, volumeStats
+  alignSeries, sparkPath, searchScore, volumeStats, checkAlert
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
@@ -523,6 +523,7 @@ const KEY = {
   saved: 'nived.saved.v1',
   selection: 'nived.selection.v1',
   filters: 'nived.filters.v1',
+  alerts: 'nived.alerts.v1',
   journal: 'nived.journal.v1'
 };
 const CHART_TTL = 30 * 60 * 1000;
@@ -602,7 +603,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.3';
+const BUILD = '2.4';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -772,6 +773,7 @@ const state = {
   pulseRange: '1M',
   compare: null,
   chartRange: '5y',
+  alerts: readJSON(KEY.alerts) || {},
   lastTrade: 0,
   prediction: null
 };
@@ -1267,6 +1269,23 @@ function detailShell(item) {
       <div id="analogGrid" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
     </section>
 
+    <section class="detail-section" aria-label="Price alert">
+      <h3 class="detail-section-title">Price alert</h3>
+      <p class="mt-1 text-[10px] leading-4 text-slate-600">Saved in this browser and checked whenever the panel loads or you refresh.</p>
+      <div class="alert-row">
+        <label class="sr-only" for="alertDirection">Direction</label>
+        <select id="alertDirection" class="select select-sm">
+          <option value="above">Above</option>
+          <option value="below">Below</option>
+        </select>
+        <label class="sr-only" for="alertPrice">Price</label>
+        <input id="alertPrice" class="alert-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Price">
+        <button id="alertSet" type="button" class="btn btn-quiet">Set</button>
+        <button id="alertClear" type="button" class="btn btn-quiet">Clear</button>
+      </div>
+      <p id="alertStatus" class="mt-2 text-[10px] font-semibold text-slate-600" role="status" aria-live="polite"></p>
+    </section>
+
     <div class="mt-5">
       <h3 class="detail-section-title">Factors to watch</h3>
       <ul class="mt-2 space-y-2">${item.signals.map((signal) => `<li class="flex items-start gap-2 text-xs text-slate-500"><span class="factor-dot" aria-hidden="true"></span>${esc(signal)}</li>`).join('')}</ul>
@@ -1405,6 +1424,7 @@ function paintHistory(item, record) {
   }
 
   announce(`${item.name}: ${record.priceText}, ${points.length} monthly points loaded.`);
+  renderAlert(item, record);
   state.prediction = { points: complete, item, key: keyOf(item) };
   updatePredictionJournal(complete, item, keyOf(item));
   renderPredictionPanel(complete, item, keyOf(item));
@@ -1553,6 +1573,28 @@ function paintError(error) {
   if (badge) { badge.textContent = 'Unavailable'; badge.className = 'tag tag-amber'; }
   ['forecastStats', 'technicalGrid', 'analogGrid'].forEach((id) => setText(id, ''));
   setText('analogSummary', '');
+}
+
+function renderAlert(item, record) {
+  const key = keyOf(item);
+  const alert = state.alerts[key];
+  const direction = $('alertDirection');
+  const price = $('alertPrice');
+  const status = $('alertStatus');
+  if (!status) return;
+  if (direction) direction.value = alert ? alert.direction : 'above';
+  if (price) price.value = alert ? String(alert.price) : '';
+  if (!alert) {
+    status.textContent = 'No alert set for this asset.';
+    status.className = 'mt-2 text-[10px] font-semibold text-slate-600';
+    return;
+  }
+  const latest = record.points[record.points.length - 1].close;
+  const hit = checkAlert(alert, latest);
+  status.textContent = hit
+    ? `Triggered: latest close ${money(latest, record.currency)} is ${hit} your ${money(alert.price, record.currency)} alert.`
+    : `Armed: ${alert.direction} ${money(alert.price, record.currency)} · latest ${money(latest, record.currency)}.`;
+  status.className = `mt-2 text-[10px] font-semibold ${hit ? 'tone-up' : 'text-slate-600'}`;
 }
 
 function renderPredictionPanel(points, item, key) {
@@ -1938,6 +1980,32 @@ $('watchlistFilter').addEventListener('click', (event) => {
 });
 
 $('exportAssets').addEventListener('click', exportCsv);
+
+function saveAlert(direction, priceValue) {
+  const item = state.selected;
+  const record = item && state.history.get(keyOf(item));
+  if (!item || !record) return;
+  const key = keyOf(item);
+  if (direction === null) delete state.alerts[key];
+  else state.alerts[key] = { direction, price: priceValue, setAt: Date.now() };
+  writeJSON(KEY.alerts, state.alerts);
+  renderAlert(item, record);
+}
+
+document.addEventListener('click', (event) => {
+  if (event.target.id === 'alertSet') {
+    const direction = $('alertDirection').value === 'below' ? 'below' : 'above';
+    const priceValue = Number($('alertPrice').value);
+    if (!Number.isFinite(priceValue) || priceValue <= 0) {
+      const status = $('alertStatus');
+      if (status) status.textContent = 'Enter a price above zero.';
+      return;
+    }
+    saveAlert(direction, priceValue);
+    return;
+  }
+  if (event.target.id === 'alertClear') saveAlert(null, null);
+});
 
 document.addEventListener('change', (event) => {
   if (event.target.id === 'compareWith') {

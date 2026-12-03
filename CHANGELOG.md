@@ -3,6 +3,12 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.4 — 3 December 2026
+
+- A price alert per asset: above or below a level you type, stored in this
+  browser, re-checked every time the panel loads or you refresh. The panel says
+  whether it is armed or triggered, and against which close.
+
 ## 2.3 — 3 December 2026
 
 - Volume: the snapshot now carries it, the regime panel reports the share of
