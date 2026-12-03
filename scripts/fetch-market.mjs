@@ -41,7 +41,7 @@ const ASSET_SERIES = [['5y', '1mo']];
 // AMFI scheme names as they appear in the dashboard. Keys must match app.js.
 const FUNDS = [
   'Parag Parikh Flexi Cap Fund',
-  'HDFC Index Fund NIFTY 50',
+  'HDFC Nifty 50 Index Fund',
   'SBI Small Cap Fund',
   'ICICI Prudential Balanced Advantage',
   'Nippon India Growth Fund',
@@ -68,12 +68,12 @@ async function getJson(target) {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const run = promisify(execFile);
-    const { stdout } = await run('curl', ['-sS', '--max-time', '25', '-A', UA, '-H', 'accept: application/json', target], { maxBuffer: 32 * 1024 * 1024 });
+    const { stdout } = await run('curl', ['-sS', '--max-time', '60', '-A', UA, '-H', 'accept: application/json', target], { maxBuffer: 64 * 1024 * 1024 });
     return JSON.parse(stdout);
   }
   const response = await fetch(target, {
     headers: { 'user-agent': UA, accept: 'application/json' },
-    signal: AbortSignal.timeout(25000)
+    signal: AbortSignal.timeout(60000)
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -172,17 +172,20 @@ function monthlyNav(payload) {
   return months.map(({ time, close }) => ({ time, close }));
 }
 
-async function fetchFund(name, debug) {
-  // MFAPI matches substrings, so try the full name and then a looser one.
-  const queries = [name, name.replace(/\s+(Fund|fund)$/, '')];
-  let search = [];
-  for (const query of queries) {
-    const result = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query)}`), `fund search ${query}`);
-    if (Array.isArray(result) && result.length) { search = result; break; }
+async function fetchFund(name, debug, master) {
+  // The search endpoint returns a truncated, fuzzy list, so match against the
+  // full scheme master instead. Fall back to search only if the master failed.
+  let search = master;
+  if (!Array.isArray(search) || !search.length) {
+    search = [];
+    for (const query of [name, name.replace(/\s+(Fund|fund)$/, '')]) {
+      const result = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query)}`), `fund search ${query}`);
+      if (Array.isArray(result) && result.length) { search = result; break; }
+    }
   }
   if (!search.length) {
-    console.warn(`  fund ${name}: search returned nothing`);
-    if (debug) debug[name] = { reason: 'search returned nothing' };
+    console.warn(`  fund ${name}: no scheme list available`);
+    if (debug) debug[name] = { reason: 'no scheme list' };
     return null;
   }
   const best = pickScheme(search, name);
@@ -242,8 +245,10 @@ async function main() {
 
   const funds = {};
   const fundsDebug = {};
+  const master = await withRetry(() => getJson('https://api.mfapi.in/mf'), 'AMFI scheme master');
+  if (!Array.isArray(master)) console.warn('  scheme master unavailable, falling back to per-name search');
   for (const name of FUNDS) {
-    const fund = await fetchFund(name, fundsDebug);
+    const fund = await fetchFund(name, fundsDebug, master);
     if (fund) funds[name] = fund;
     await sleep(PAUSE_MS);
   }

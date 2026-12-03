@@ -366,7 +366,7 @@ const ASSETS = {
       signals: ['Diversified equity mandate', 'Review rolling returns', 'Check latest portfolio']
     },
     {
-      name: 'HDFC Index Fund NIFTY 50',
+      name: 'HDFC Nifty 50 Index Fund',
       symbol: 'HDFC Index · Direct Growth',
       exchange: 'MF',
       price: '₹ 214.68',
