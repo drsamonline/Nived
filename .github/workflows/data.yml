@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/fetch-market.mjs'
+      - 'scripts/check-snapshot.mjs'
       - '.github/workflows/data.yml'
 
 permissions:
@@ -21,6 +22,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,3 +50,8 @@ jobs:
           git commit -q -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
           # Force-push a single commit so the branch never grows a history.
           git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      # Published first, checked second: the dashboard keeps the data it has,
+      # and a red run raises the alert when something is wrong with the feed.
+      - name: Check the snapshot is complete
+        run: node scripts/check-snapshot.mjs

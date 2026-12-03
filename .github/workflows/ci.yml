@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit and browser tests
+        run: npm test
+        env:
+          # ubuntu-latest ships Chrome; puppeteer-core uses it instead of
+          # downloading a second browser.
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+
+      - name: The compiled CSS matches its source
+        run: |
+          npm run build:css
+          git diff --exit-code -- assets/app.css

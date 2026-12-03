@@ -595,7 +595,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.5';
+const BUILD = '1.6';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -1462,18 +1462,22 @@ async function loadMarketCards() {
     }
   }));
   const snapshotTime = snapshotAt ? new Date(snapshotAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
+  // The workflow runs every 30 minutes; anything hours old means it stopped.
+  const ageHours = snapshotAt ? (Date.now() - snapshotAt) / 3600000 : 0;
+  const ageNote = ageHours >= 3 ? ` · ${Math.round(ageHours)}h old` : '';
   const statusText = snapshotAt
-    ? `Market data · ${loaded}/4 · snapshot ${snapshotTime} IST`
+    ? `Market data · ${loaded}/4 · snapshot ${snapshotTime} IST${ageNote}`
     : live
       ? `Market data · ${live}/4 live${loaded > live ? ` · ${loaded - live} saved` : ''}`
       : loaded
         ? `Saved market data · ${loaded}/4 indices`
         : 'Market feed unavailable · retry';
   setText('dataStatus', statusText);
+  const dotTone = !loaded ? 'dot-rose' : ageHours >= 6 ? 'dot-amber' : live ? 'dot-emerald' : 'dot-amber';
   const dot = $('dataStatusDot');
-  if (dot) dot.className = `dot ${live ? 'dot-emerald' : loaded ? 'dot-amber' : 'dot-rose'}`;
+  if (dot) dot.className = `dot ${dotTone}`;
   const sidebarDot = $('sidebarDot');
-  if (sidebarDot) sidebarDot.className = `dot ${live ? 'dot-emerald' : loaded ? 'dot-amber' : 'dot-rose'}`;
+  if (sidebarDot) sidebarDot.className = `dot ${dotTone}`;
   setText('lastUpdated', new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
   announce(statusText);
   if (!loaded) showDataProblem();

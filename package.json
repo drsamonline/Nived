@@ -1,6 +1,6 @@
 {
   "name": "nived",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Nived — a static India market research workspace",
   "license": "MIT",
@@ -8,9 +8,12 @@
     "build:css": "tailwindcss -c tailwind.config.js -i src/input.css -o assets/app.css --minify",
     "watch:css": "tailwindcss -c tailwind.config.js -i src/input.css -o assets/app.css --watch",
     "test": "node --test test/",
+    "test:unit": "node --test test/analytics.test.js",
+    "test:smoke": "node --test test/smoke.test.js",
     "data": "node scripts/fetch-market.mjs"
   },
   "devDependencies": {
+    "puppeteer-core": "^24.0.0",
     "tailwindcss": "^3.4.17"
   }
 }

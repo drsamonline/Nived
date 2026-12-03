@@ -106,8 +106,11 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 ## If you do five things next
 
-1. Alert on snapshot failure (6.11) — silent staleness is the one failure mode left.
-2. Puppeteer smoke test in CI (6.3) — the audit script exists, it just is not committed.
-3. Persist the sector filter and the saved filter (3.2) — selection already survives a reload.
-4. Deep links and persisted selection (2.4, 3.2) — the cheapest UX win.
-5. LICENCE + NOTICE (6.6) — the fonts are redistributed without attribution.
+1. Persist the sector and saved filters (3.2) — selection already survives a reload.
+2. Compare mode, two assets normalised to 100 (2.3) — the biggest missing feature.
+3. Sort and filter controls on the directory (2.5) — 39 rows is at the edge of scanning.
+4. Bootstrap intervals on the analog medians (1.5) — the last honesty gap in the analysis.
+5. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
+
+Done since the list was written: CSS build sources (6.1), unit tests (6.2),
+licences (6.6), the CI smoke test (6.3) and the snapshot alert (6.11).

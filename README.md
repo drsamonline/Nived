@@ -108,11 +108,28 @@ npm run watch:css    # same, on save
 ## Tests
 
 ```bash
-npm test             # node --test, no dependencies
+npm test             # everything
+npm run test:unit    # analytics only — no browser needed
+npm run test:smoke   # browser smoke test against data/market.json
 ```
 
-`test/analytics.test.js` covers the price-series analytics and the AMFI scheme
-matcher, including the cases that once matched the wrong fund.
+- `test/analytics.test.js` — 17 cases over the price-series analytics and the
+  AMFI scheme matcher, including the cases that once matched the wrong fund.
+- `test/smoke.test.js` — loads the real page in Chrome with every external
+  request blocked, so it must render from the committed snapshot: index value,
+  price, 24 rows, six technical cells, a chart, a working deep link, no page
+  errors. It skips itself when no browser is available.
+
+## Continuous checks
+
+| Workflow | Runs | Fails when |
+| --- | --- | --- |
+| `CI` | every push and pull request | a test fails, or `assets/app.css` no longer matches `src/input.css` |
+| `Market data snapshot` | every 30 minutes | the snapshot is incomplete — a missing ticker, fewer than 8 funds, or fewer than 30 series |
+
+The snapshot is published before it is checked, so a red run still leaves the
+dashboard with the data it has. A failed scheduled workflow is what raises the
+alert.
 
 ## Refreshing the data by hand
 
