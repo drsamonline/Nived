@@ -8,7 +8,7 @@
  *
  * Output: data/market.json
  *   {
- *     generatedAt, source, missing: [ticker...],
+ *     generatedAt, source, missing: [ticker...], fundsDebug: {...},
  *     series: { "<ticker>": { "<range>|<interval>": payload } },
  *     funds:  { "<scheme name>": { schemeCode, schemeName, points: [{time, close}] } }
  *   }
@@ -123,18 +123,29 @@ function slim(payload) {
 
 const normalizeName = (value) => String(value).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+/**
+ * AMFI names are structured: "<base> - Direct Plan - Growth". A token-overlap
+ * score is not safe here — "Nifty 50" also matches "Nifty Next 50", and
+ * "Growth Fund" also matches "Yearly Interval Fund Series 1". So the base name
+ * must be a prefix of the candidate and the plan/option must be Direct + Growth.
+ */
+function scoreCandidate(candidateName, wantedName) {
+  const candidate = normalizeName(candidateName);
+  const wanted = normalizeName(wantedName);
+  if (!candidate.startsWith(wanted)) return -1;
+  if (!candidate.includes('direct')) return -1;
+  if (!candidate.includes('growth')) return -1;
+  if (/(idcw|dividend|bonus|payout)/.test(candidate)) return -1;
+  // Prefer the shortest candidate that still starts with the base name.
+  return 1000 - candidate.length;
+}
+
 function pickScheme(list, name) {
-  const wanted = normalizeName(name).split(' ').filter(Boolean);
-  return list.map((row) => {
-    const candidate = normalizeName(row.schemeName);
-    const tokens = new Set(candidate.split(' '));
-    let score = wanted.filter((token) => tokens.has(token)).length / Math.max(1, wanted.length);
-    if (candidate.includes('direct')) score += 0.35;
-    else if (candidate.includes('regular')) score -= 0.4;
-    if (candidate.includes('growth')) score += 0.2;
-    if (/(idcw|dividend|bonus|payout)/.test(candidate)) score -= 0.6;
-    return { ...row, score };
-  }).sort((a, b) => b.score - a.score)[0];
+  const scored = list
+    .map((row) => ({ ...row, score: scoreCandidate(row.schemeName, name) }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score);
+  return scored[0] || null;
 }
 
 function parseDdMmYyyy(value) {
@@ -161,18 +172,30 @@ function monthlyNav(payload) {
   return months.map(({ time, close }) => ({ time, close }));
 }
 
-async function fetchFund(name) {
-  const search = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(name)}`), `fund search ${name}`);
-  if (!Array.isArray(search) || !search.length) return null;
+async function fetchFund(name, debug) {
+  // MFAPI matches substrings, so try the full name and then a looser one.
+  const queries = [name, name.replace(/\s+(Fund|fund)$/, '')];
+  let search = [];
+  for (const query of queries) {
+    const result = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query)}`), `fund search ${query}`);
+    if (Array.isArray(result) && result.length) { search = result; break; }
+  }
+  if (!search.length) {
+    console.warn(`  fund ${name}: search returned nothing`);
+    if (debug) debug[name] = { reason: 'search returned nothing' };
+    return null;
+  }
   const best = pickScheme(search, name);
-  if (!best || best.score < 0.45) {
-    console.warn(`  fund ${name}: no close match (best ${best?.schemeName} @ ${best?.score?.toFixed(2)})`);
+  if (!best) {
+    console.warn(`  fund ${name}: no candidate started with the scheme name`);
+    if (debug) debug[name] = { reason: 'no prefix match', candidates: search.slice(0, 6).map((row) => row.schemeName) };
     return null;
   }
   const payload = await withRetry(() => getJson(`https://api.mfapi.in/mf/${best.schemeCode}`), `fund nav ${name}`);
   const points = monthlyNav(payload);
   if (points.length < 6) {
     console.warn(`  fund ${name}: only ${points.length} monthly NAV points`);
+    if (debug) debug[name] = { reason: 'too little history', candidates: [best.schemeName] };
     return null;
   }
   return {
@@ -218,8 +241,9 @@ async function main() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
   const funds = {};
+  const fundsDebug = {};
   for (const name of FUNDS) {
-    const fund = await fetchFund(name);
+    const fund = await fetchFund(name, fundsDebug);
     if (fund) funds[name] = fund;
     await sleep(PAUSE_MS);
   }
@@ -234,7 +258,8 @@ async function main() {
     source: 'Yahoo Finance chart API and AMFI NAV via MFAPI, fetched server-side',
     missing,
     series,
-    funds
+    funds,
+    fundsDebug
   };
 
   await mkdir(dirname(OUT), { recursive: true });
@@ -242,6 +267,7 @@ async function main() {
   await writeFile(OUT, body);
   console.log(`Wrote ${OUT} — ${ok} price series, ${Object.keys(funds).length}/${FUNDS.length} funds, ${failed} failed, ${(Buffer.byteLength(body) / 1024).toFixed(0)} kB`);
   if (missing.length) console.log(`Missing symbols: ${missing.join(', ')}`);
+  if (Object.keys(fundsDebug).length) console.log(`Fund problems: ${Object.keys(fundsDebug).join(' | ')}`);
 }
 
 main().catch((error) => {
