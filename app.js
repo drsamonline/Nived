@@ -593,7 +593,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.3';
+const BUILD = '1.4';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -635,12 +635,14 @@ function loadSnapshot() {
 }
 
 const inflight = new Map();
+let cacheBypassUntil = 0;
+const bypassing = () => Date.now() < cacheBypassUntil;
 
 async function fetchChartSeries(ticker, range, interval, extra = '') {
   const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=${interval}${extra}`;
   const cacheKey = KEY.chart + target;
   const cached = readJSON(cacheKey);
-  if (cached && Date.now() - cached.savedAt < CHART_TTL && cached.payload) {
+  if (!bypassing() && cached && Date.now() - cached.savedAt < CHART_TTL && cached.payload) {
     return { payload: cached.payload, savedAt: cached.savedAt, stale: false };
   }
   if (inflight.has(target)) return inflight.get(target);
@@ -737,7 +739,7 @@ function monthlyNav(payload) {
 async function fetchFundSeries(item) {
   const cacheKey = KEY.fund + item.name;
   const cached = readJSON(cacheKey);
-  if (cached && Date.now() - cached.savedAt < FUND_TTL && cached.points && cached.points.length) {
+  if (!bypassing() && cached && Date.now() - cached.savedAt < FUND_TTL && cached.points && cached.points.length) {
     return { points: cached.points, schemeName: cached.schemeName, schemeCode: cached.schemeCode, savedAt: cached.savedAt, stale: false };
   }
   const snapshot = await loadSnapshot();
@@ -1684,6 +1686,8 @@ function exportCsv() {
 }
 
 function refreshDashboard() {
+  snapshotPromise = null;
+  cacheBypassUntil = Date.now() + 8000;
   loadMarketCards();
   loadPulse(state.pulseRange);
   loadRegime();
