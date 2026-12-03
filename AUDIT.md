@@ -1,4 +1,4 @@
-# Audit — v1.2 (3 December 2026)
+# Audit — v1.3 (3 December 2026)
 
 A review of the dashboard against accessibility, performance, analytics-correctness and interface criteria. Every finding below was reproduced before it was fixed; every fix was re-measured after.
 
