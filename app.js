@@ -70,8 +70,9 @@ const ASSETS = {
       signals: ['Momentum improving', 'Sector tone constructive', 'Monitor credit quality']
     },
     {
-      name: 'Tata Motors',
-      symbol: 'TATAMOTORS',
+      name: 'Tata Motors (commercial vehicles)',
+      symbol: 'TMCV',
+      ticker: 'TMCV.NS',
       exchange: 'NSE',
       price: '987.30',
       change: '−0.62%',
@@ -80,8 +81,8 @@ const ASSETS = {
       outlook: 'Neutral',
       score: 51,
       risk: 'Elevated',
-      summary: 'The sample trend is mixed, with higher potential swings. Auto demand, product mix and margins are factors to watch.',
-      signals: ['Momentum mixed', 'Volatility elevated', 'Watch demand trends']
+      summary: 'The commercial-vehicle business after the 2025 demerger; the passenger-vehicle business lists separately as TMPV. Auto demand, product mix and margins are the factors to watch.',
+      signals: ['Momentum mixed', 'Volatility elevated', 'Post-demerger history is short']
     },
     {
       name: 'State Bank of India',
@@ -581,6 +582,43 @@ async function fetchChartJSON(target) {
   }
 }
 
+/* GitHub Actions writes data/market.json from the data branch every half hour.
+   raw.githubusercontent.com sends CORS headers, so a static page can read it.
+   This is the primary source; the relays below are the fallback. */
+const SNAPSHOT_URLS = [
+  'data/market.json',
+  'https://raw.githubusercontent.com/drsamonline/Nived/data/market.json'
+];
+const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
+let snapshotPromise = null;
+
+async function fetchSnapshot(url) {
+  try {
+    const response = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data && data.series ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/* A snapshot shipped with the site is used while it is fresh; once it ages out
+   we ask the published data branch, and take whichever is newer. That keeps a
+   stale copy in the repository from ever winning over a fresh one. */
+function loadSnapshot() {
+  if (snapshotPromise) return snapshotPromise;
+  snapshotPromise = (async () => {
+    const local = await fetchSnapshot(SNAPSHOT_URLS[0]);
+    if (local && Date.now() - (local.generatedAt || 0) < SNAPSHOT_TTL) return local;
+    const remote = await fetchSnapshot(SNAPSHOT_URLS[1]);
+    if (!remote) return local;
+    if (!local) return remote;
+    return (remote.generatedAt || 0) > (local.generatedAt || 0) ? remote : local;
+  })();
+  return snapshotPromise;
+}
+
 const inflight = new Map();
 
 async function fetchChartSeries(ticker, range, interval, extra = '') {
@@ -592,6 +630,13 @@ async function fetchChartSeries(ticker, range, interval, extra = '') {
   }
   if (inflight.has(target)) return inflight.get(target);
   const job = (async () => {
+    const snapshot = await loadSnapshot();
+    const snapPayload = snapshot && snapshot.series && snapshot.series[ticker] && snapshot.series[ticker][`${range}|${interval}`];
+    if (snapPayload) {
+      const savedAt = snapshot.generatedAt || Date.now();
+      writeJSON(cacheKey, { savedAt, payload: snapPayload });
+      return { payload: snapPayload, savedAt, stale: Date.now() - savedAt > SNAPSHOT_TTL, source: 'snapshot' };
+    }
     try {
       const payload = await fetchChartJSON(target);
       const result = payload && payload.chart && payload.chart.result && payload.chart.result[0];
@@ -619,8 +664,15 @@ function pointsFromChart(payload) {
   const result = payload && payload.chart && payload.chart.result && payload.chart.result[0];
   const quote = result && result.indicators && result.indicators.quote && result.indicators.quote[0];
   if (!result || !result.timestamp || !quote || !quote.close) return { points: [], result: null };
+  // Prefer split- and dividend-adjusted closes: raw closes distort momentum and
+  // volatility across a corporate action. Indices and futures have no adjusted
+  // series, so they fall back to the raw close.
+  const adjusted = result.indicators && result.indicators.adjclose && result.indicators.adjclose[0] && result.indicators.adjclose[0].adjclose;
+  const closes = Array.isArray(adjusted) && adjusted.filter(Number.isFinite).length > quote.close.filter(Number.isFinite).length / 2
+    ? adjusted
+    : quote.close;
   const points = result.timestamp
-    .map((time, index) => ({ time: time * 1000, close: quote.close[index] }))
+    .map((time, index) => ({ time: time * 1000, close: closes[index] }))
     .filter((point) => Number.isFinite(point.close) && point.close > 0);
   return { points, result };
 }
@@ -1219,7 +1271,7 @@ async function loadAssetHistory(item) {
       if (!points.length) throw new Error('The provider returned no usable monthly closes');
       if (request !== historyRequest) return;
       record = buildRecord(item, points, result.meta.currency || (item.exchange === 'COMEX' ? 'USD' : 'INR'), {
-        source: 'Yahoo Finance monthly closes',
+        source: fetched.source === 'snapshot' ? 'Yahoo Finance snapshot · adjusted monthly closes' : 'Yahoo Finance monthly closes',
         savedAt: fetched.savedAt,
         stale: fetched.stale
       });
@@ -1229,7 +1281,11 @@ async function loadAssetHistory(item) {
     renderList();
   } catch (error) {
     if (request !== historyRequest) return;
-    paintError(error);
+    const snapshot = await loadSnapshot();
+    const delisted = item.ticker && snapshot && Array.isArray(snapshot.failed) && snapshot.failed.includes(item.ticker);
+    paintError(delisted
+      ? new Error(`No price series for ${item.ticker}. The provider returns no data for this symbol — it may have been delisted or renamed.`)
+      : error);
   }
 }
 
@@ -1498,7 +1554,7 @@ async function loadRegime() {
 
 async function loadMarketCards() {
   const symbols = { NIFTY: '^NSEI', SENSEX: '^BSESN', BANKNIFTY: '^NSEBANK', VIX: '^INDIAVIX' };
-  let loaded = 0, live = 0;
+  let loaded = 0, live = 0, snapshotAt = 0;
   await Promise.all(Object.entries(symbols).map(async ([key, ticker]) => {
     const valueEl = $(`index-${key}`);
     const changeEl = $(`change-${key}`);
@@ -1526,6 +1582,7 @@ async function loadMarketCards() {
       }
       loaded += 1;
       if (!fetched.stale) live += 1;
+      if (fetched.source === 'snapshot') snapshotAt = Math.max(snapshotAt, fetched.savedAt || 0);
     } catch (error) {
       if (valueEl) {
         valueEl.textContent = '—';
@@ -1538,11 +1595,14 @@ async function loadMarketCards() {
       if (arrowEl) arrowEl.textContent = '·';
     }
   }));
-  const statusText = live
-    ? `Market data · ${live}/4 live${loaded > live ? ` · ${loaded - live} saved` : ''}`
-    : loaded
-      ? `Saved market data · ${loaded}/4 indices`
-      : 'Market feed unavailable · retry';
+  const snapshotTime = snapshotAt ? new Date(snapshotAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
+  const statusText = snapshotAt
+    ? `Market data · ${loaded}/4 · snapshot ${snapshotTime} IST`
+    : live
+      ? `Market data · ${live}/4 live${loaded > live ? ` · ${loaded - live} saved` : ''}`
+      : loaded
+        ? `Saved market data · ${loaded}/4 indices`
+        : 'Market feed unavailable · retry';
   setText('dataStatus', statusText);
   const dot = $('dataStatusDot');
   if (dot) dot.className = `dot ${live ? 'dot-emerald' : loaded ? 'dot-amber' : 'dot-rose'}`;

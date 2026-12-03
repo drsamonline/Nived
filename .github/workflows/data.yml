@@ -1,0 +1,50 @@
+name: Market data snapshot
+
+on:
+  schedule:
+    # Every 30 minutes. GitHub may delay or skip scheduled runs under load.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/fetch-market.mjs'
+      - '.github/workflows/data.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-snapshot
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch market series
+        run: node scripts/fetch-market.mjs
+
+      - name: Publish snapshot to the data branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/snapshot
+          cp data/market.json /tmp/snapshot/market.json
+          cd /tmp/snapshot
+          git init -q -b data
+          git config user.name "nived-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add market.json
+          git commit -q -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          # Force-push a single commit so the branch never grows a history.
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
