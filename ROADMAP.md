@@ -23,7 +23,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | --- | --- | --- | --- |
 | 2.1 | Range selector on the detail chart (1Y/3Y/5Y/10Y/Max) | Five years is hard-coded | S |
 | 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
-| 2.3 | Compare mode: two assets normalised to 100 | The most requested feature of any market dashboard | L |
+| 2.3 | ✔ Compare mode: two assets normalised to 100 | A select in the detail panel; both series aligned on shared months | done |
 | 2.4 | Deep links (`#RELIANCE`) and restored selection | Selection dies on reload and cannot be shared | S |
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
 | 2.6 | Row sparklines | Turns a price list into a trend list | M |
@@ -106,12 +106,13 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 ## If you do five things next
 
-1. Compare mode, two assets normalised to 100 (2.3) — the biggest missing feature.
-2. Row sparklines (2.6) — the snapshot already holds 60 points per asset.
-3. Market open/closed is there; add the holiday calendar (1.9).
-4. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
-5. Export the detail panel as a PDF research note (2.9).
+1. Row sparklines (2.6) — the snapshot already holds 60 points per asset.
+2. Market open/closed is there; add the holiday calendar (1.9).
+3. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
+4. Export the detail panel as a PDF research note (2.9).
+5. Volume and turnover in the regime panel (1.7) — already in the payload.
 
 Done since the list was written: CSS build sources (6.1), unit tests (6.2),
 licences (6.6), the CI smoke test (6.3), the snapshot alert (6.11), filter
-persistence (3.2), directory sorting (2.5) and the bootstrap intervals (1.5).
+persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5) and
+compare mode (2.3).

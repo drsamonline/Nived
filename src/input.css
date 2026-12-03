@@ -46,6 +46,12 @@
     cursor: pointer;
   }
 
+  /* Class-based display (grid, flex, inline-flex) otherwise wins over the
+     hidden attribute, which is how a "hidden" tag or panel stays on screen. */
+  [hidden] {
+    display: none !important;
+  }
+
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
@@ -613,6 +619,10 @@
     white-space: nowrap;
   }
 
+  .tag[hidden] {
+    display: none;
+  }
+
   .tag-neutral {
     background: #f1f4f6;
     color: #5b6b76;
@@ -803,6 +813,19 @@
 
   .swatch-band {
     background: #e3b98a;
+  }
+
+  .swatch-base {
+    background: #c3ced5;
+  }
+
+  .compare-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #55666f;
   }
 
   .mini-stat {

@@ -21,6 +21,35 @@
   }
 
   /**
+   * Align two monthly series on their common months and rebase both to 100 at
+   * the first shared point, so two assets of different price and currency can
+   * be compared on one axis.
+   */
+  function alignSeries(primary, secondary) {
+    if (!Array.isArray(primary) || !Array.isArray(secondary) || primary.length < 2 || secondary.length < 2) return null;
+    const monthKey = (time) => {
+      const date = new Date(time);
+      return date.getUTCFullYear() * 12 + date.getUTCMonth();
+    };
+    const secondaryByMonth = new Map(secondary.map((point) => [monthKey(point.time), point.close]));
+    const pairs = primary
+      .map((point) => ({ time: point.time, a: point.close, b: secondaryByMonth.get(monthKey(point.time)) }))
+      .filter((pair) => Number.isFinite(pair.a) && Number.isFinite(pair.b) && pair.a > 0 && pair.b > 0);
+    if (pairs.length < 2) return null;
+    const baseA = pairs[0].a;
+    const baseB = pairs[0].b;
+    const last = pairs[pairs.length - 1];
+    return {
+      months: pairs.length,
+      from: pairs[0].time,
+      to: last.time,
+      index: pairs.map((pair) => ({ a: (pair.a / baseA) * 100, b: (pair.b / baseB) * 100 })),
+      returnA: last.a / baseA - 1,
+      returnB: last.b / baseB - 1
+    };
+  }
+
+  /**
    * Percentile bootstrap of the median. With 8-24 overlapping setups the
    * median alone reads more certain than it is, so every analog cell carries
    * an interval beside it.
@@ -247,6 +276,6 @@ function predictionAnalogs(points, horizon) {
   return {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
-    predictionAnalogs, bootstrapMedianCI, seededRandom
+    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries
   };
 }));

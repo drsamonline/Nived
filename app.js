@@ -492,7 +492,7 @@ const ASSETS = {
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
   historicalAnalogs, predictionAnalogs, monthNumber, normalizeName,
-  pickScheme, parseDdMmYyyy, monthlyNav
+  pickScheme, parseDdMmYyyy, monthlyNav, alignSeries
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
@@ -596,7 +596,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.7';
+const BUILD = '1.8';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -762,6 +762,7 @@ const state = {
   sort: 'name',
   history: new Map(),
   pulseRange: '1M',
+  compare: null,
   prediction: null
 };
 const keyOf = (item) => (item.exchange === 'MF' ? `fund:${item.name}` : `market:${item.symbol}`);
@@ -1081,6 +1082,18 @@ function toggleSaved(key) {
 
 let historyRequest = 0;
 
+function compareOptions(current) {
+  const currentKey = keyOf(current);
+  return Object.entries(ASSETS).map(([type, items]) => {
+    const label = type === 'funds' ? 'Funds' : type === 'metals' ? 'Metals & ETFs' : 'Shares';
+    const options = items
+      .filter((entry) => keyOf(entry) !== currentKey)
+      .map((entry) => `<option value="${esc(keyOf(entry))}"${state.compare === keyOf(entry) ? ' selected' : ''}>${esc(entry.name)}</option>`)
+      .join('');
+    return `<optgroup label="${label}">${options}</optgroup>`;
+  }).join('');
+}
+
 function detailShell(item) {
   const kind = state.type === 'funds' ? 'Fund research' : state.type === 'metals' ? 'Metals & ETF research' : 'Share research';
   const key = keyOf(item);
@@ -1114,11 +1127,19 @@ function detailShell(item) {
           <h3 class="detail-section-title">Five-year history &amp; scenario</h3>
           <p id="chartSubtitle" class="mt-1 text-[10px] text-slate-600">Fetching monthly closes…</p>
         </div>
-        <span class="tag tag-amber">Illustrative scenario</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="compare-label" for="compareWith">Compare
+            <select id="compareWith" class="select select-sm">
+              <option value="">Nothing</option>
+              ${compareOptions(item)}
+            </select>
+          </label>
+          <span id="scenarioTag" class="tag tag-amber">Illustrative scenario</span>
+        </div>
       </div>
       <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600">Loading price history…</div>
       <div id="forecastStats" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
-      <p class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
+      <p id="scenarioNote" class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
     </section>
 
     <section class="detail-section detail-section-tint" aria-label="Technical regime">
@@ -1280,11 +1301,7 @@ function paintHistory(item, record) {
   const monthNote = record.partial ? ` · ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is in progress, so statistics use complete months only` : '';
   setText('chartSubtitle', `${points.length} monthly observations · through ${dateText(record.asOf)}${monthNote}${record.stale ? ' · saved copy' : ''}`);
 
-  const chartNode = $('longChart');
-  if (chartNode) {
-    chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
-    chartNode.innerHTML = buildChart(points, currency);
-  }
+  renderDetailChart(item, record);
   const forecastNode = $('forecastStats');
   if (forecastNode) forecastNode.innerHTML = forecastSummary(complete, currency);
 
@@ -1312,6 +1329,59 @@ function paintHistory(item, record) {
   state.prediction = { points: complete, item, key: keyOf(item) };
   updatePredictionJournal(complete, item, keyOf(item));
   renderPredictionPanel(complete, item, keyOf(item));
+}
+
+function renderDetailChart(item, record) {
+  const chartNode = $('longChart');
+  if (!chartNode) return;
+  chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
+  const tag = $('scenarioTag');
+  const compareRecord = state.compare ? state.history.get(state.compare) : null;
+  const other = state.compare && state.compare !== keyOf(item) ? ASSETS[Object.keys(ASSETS).find((type) => ASSETS[type].some((entry) => keyOf(entry) === state.compare)) || 'stocks'].find((entry) => keyOf(entry) === state.compare) : null;
+
+  const scenario = [tag, $('forecastStats'), $('scenarioNote')];
+  const showScenario = (visible) => scenario.forEach((node) => { if (node) node.hidden = !visible; });
+
+  if (other && compareRecord) {
+    const aligned = alignSeries(record.points, compareRecord.points);
+    if (aligned) {
+      showScenario(false);
+      chartNode.innerHTML = buildCompareChart(aligned, item.name, other.name);
+      setText('chartSubtitle', `${aligned.months} shared months · both rebased to 100 at ${dateText(aligned.from)}`);
+      return;
+    }
+  }
+  showScenario(true);
+  chartNode.innerHTML = buildChart(record.points, record.currency);
+}
+
+function buildCompareChart(aligned, nameA, nameB) {
+  const width = 640, height = 260, left = 44, right = 14, top = 16, bottom = 30;
+  const values = aligned.index.flatMap((point) => [point.a, point.b]);
+  let min = Math.min(...values), max = Math.max(...values);
+  const pad = Math.max((max - min) * 0.08, 1);
+  min -= pad; max += pad;
+  const x = (index) => left + (index / Math.max(1, aligned.index.length - 1)) * (width - left - right);
+  const y = (value) => top + ((max - value) / (max - min)) * (height - top - bottom);
+  const path = (field) => aligned.index.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point[field]).toFixed(1)}`).join(' ');
+  const grid = [0, 0.5, 1].map((t) => {
+    const value = min + t * (max - min);
+    return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="#eef2f0" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#5b6b76">${value.toFixed(0)}</text>`;
+  }).join('');
+  const format = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
+  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" role="img" aria-label="Comparison of ${esc(nameA)} and ${esc(nameB)}, both rebased to 100">
+    ${grid}
+    <line x1="${left}" x2="${width - right}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}" stroke="#c3ced5" stroke-dasharray="4 4"/>
+    <path d="${path('a')}" fill="none" stroke="#12805f" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="${path('b')}" fill="none" stroke="#b8761a" stroke-width="2.2" stroke-linejoin="round"/>
+    <text x="${left}" y="${height - 9}" font-size="10" fill="#5b6b76">${dateText(aligned.from)}</text>
+    <text x="${width - right}" y="${height - 9}" text-anchor="end" font-size="10" fill="#5b6b76">${dateText(aligned.to)}</text>
+  </svg>
+  <div class="chart-legend">
+    <span><i class="swatch swatch-history"></i>${esc(nameA)} ${format(aligned.returnA)}</span>
+    <span><i class="swatch swatch-centre"></i>${esc(nameB)} ${format(aligned.returnB)}</span>
+    <span><i class="swatch swatch-base"></i>Rebased to 100</span>
+  </div>`;
 }
 
 function paintError(error) {
@@ -1690,6 +1760,13 @@ $('watchlistFilter').addEventListener('click', (event) => {
 $('exportAssets').addEventListener('click', exportCsv);
 
 document.addEventListener('change', (event) => {
+  if (event.target.id === 'compareWith') {
+    state.compare = event.target.value || null;
+    const item = state.selected;
+    const record = item && state.history.get(keyOf(item));
+    if (record) renderDetailChart(item, record);
+    return;
+  }
   if (event.target.id === 'predictionHorizon' && state.prediction) {
     renderPredictionPanel(state.prediction.points, state.prediction.item, state.prediction.key);
   }
