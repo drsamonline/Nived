@@ -513,6 +513,7 @@ const KEY = {
   chart: 'nived.chart.v4:',
   fund: 'nived.fund.v4:',
   saved: 'nived.saved.v1',
+  selection: 'nived.selection.v1',
   journal: 'nived.journal.v1'
 };
 const CHART_TTL = 30 * 60 * 1000;
@@ -592,15 +593,29 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
+const BUILD = '1.3';
 let snapshotPromise = null;
+const snapshotIssues = [];
 
-async function fetchSnapshot(url) {
+async function fetchSnapshot(url, attempt = 0) {
   try {
     const response = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      snapshotIssues.push(`${url.includes('raw.githubusercontent') ? 'published' : 'bundled'} snapshot: HTTP ${response.status}`);
+      return null;
+    }
     const data = await response.json();
-    return data && data.series ? data : null;
+    if (!data || !data.series) {
+      snapshotIssues.push(`${url.includes('raw.githubusercontent') ? 'published' : 'bundled'} snapshot: unexpected contents`);
+      return null;
+    }
+    return data;
   } catch (error) {
+    if (attempt < 1) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return fetchSnapshot(url, attempt + 1);
+    }
+    snapshotIssues.push(`${url.includes('raw.githubusercontent') ? 'published' : 'bundled'} snapshot: ${error && error.name === 'TypeError' ? 'network blocked' : (error && error.message) || 'request failed'}`);
     return null;
   }
 }
@@ -774,12 +789,20 @@ const state = {
   type: 'stocks',
   selected: null,
   saved: new Set(readJSON(KEY.saved) || []),
+  announce: true,
   savedOnly: false,
   history: new Map(),
   pulseRange: '1M',
   prediction: null
 };
 const keyOf = (item) => (item.exchange === 'MF' ? `fund:${item.name}` : `market:${item.symbol}`);
+const keyFromUrl = () => {
+  try { return decodeURIComponent((location.hash || '').replace(/^#/, '')) || null; } catch (error) { return null; }
+};
+function rememberSelection(key) {
+  writeJSON(KEY.selection, key);
+  try { history.replaceState(null, '', `#${encodeURIComponent(key)}`); } catch (error) { /* file:// */ }
+}
 const sectorOf = (item) => item.type.split(' · ').at(-1);
 const typeOfKey = (key) => Object.keys(ASSETS).find((type) => ASSETS[type].some((item) => keyOf(item) === key));
 
@@ -1104,9 +1127,9 @@ function setType(type) {
 
 function selectAsset(key) {
   const type = typeOfKey(key);
-  if (!type) return;
+  if (!type) return false;
   const item = ASSETS[type].find((entry) => keyOf(entry) === key);
-  if (!item) return;
+  if (!item) return false;
   if (type !== state.type) {
     state.type = type;
     document.querySelectorAll('.asset-tab').forEach((button) => {
@@ -1118,8 +1141,10 @@ function selectAsset(key) {
     $('sectorFilter').value = 'all';
   }
   state.selected = item;
+  rememberSelection(key);
   renderList();
   renderDetail(item);
+  return true;
 }
 
 function toggleSaved(key) {
@@ -1371,6 +1396,7 @@ function paintHistory(item, record) {
       : '<p class="text-[11px] text-slate-600">Not enough history for this study.</p>';
   }
 
+  announce(`${item.name}: ${record.priceText}, ${points.length} monthly points loaded.`);
   state.prediction = { points: complete, item, key: keyOf(item) };
   updatePredictionJournal(complete, item, keyOf(item));
   renderPredictionPanel(complete, item, keyOf(item));
@@ -1617,6 +1643,8 @@ async function loadMarketCards() {
   const sidebarDot = $('sidebarDot');
   if (sidebarDot) sidebarDot.className = `dot ${live ? 'dot-emerald' : loaded ? 'dot-amber' : 'dot-rose'}`;
   setText('lastUpdated', new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
+  announce(statusText);
+  if (!loaded) showDataProblem();
 }
 
 /* ============================================================================
@@ -1700,6 +1728,27 @@ document.addEventListener('click', (event) => {
   }
 });
 
+document.addEventListener('keydown', (event) => {
+  const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+  if (!keys.includes(event.key)) return;
+  const current = document.activeElement;
+  if (!current || !current.classList || !current.classList.contains('asset-select')) return;
+  const rows = [...document.querySelectorAll('.asset-select')];
+  if (!rows.length) return;
+  event.preventDefault();
+  const index = rows.indexOf(current);
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? rows.length - 1
+      : event.key === 'ArrowDown' ? Math.min(rows.length - 1, index + 1)
+        : Math.max(0, index - 1);
+  if (rows[next]) rows[next].focus();
+});
+
+window.addEventListener('hashchange', () => {
+  const key = keyFromUrl();
+  if (key) selectAsset(key);
+});
+
 searchEl.addEventListener('input', renderList);
 $('sectorFilter').addEventListener('change', renderList);
 
@@ -1720,6 +1769,9 @@ document.addEventListener('change', (event) => {
 });
 
 $('autoRefresh').addEventListener('change', scheduleRefresh);
+
+const recoveryButton = $('dataReload');
+if (recoveryButton) recoveryButton.addEventListener('click', resetAndReload);
 
 $('refreshBtn').addEventListener('click', function () {
   const button = this;
@@ -1756,12 +1808,50 @@ document.querySelectorAll('.sidebar nav a').forEach((link) => {
   });
 });
 
+function announce(message) {
+  const node = $('liveStatus');
+  if (node) node.textContent = message;
+}
+
+function showDataProblem() {
+  const row = $('dataRecovery');
+  if (!row) return;
+  const detail = snapshotIssues.length ? snapshotIssues.join(' · ') : 'the market data provider did not answer';
+  setText('dataRecoveryText', `Live data could not be loaded — ${detail}.`);
+  row.hidden = false;
+}
+
+function resetAndReload() {
+  (async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+      const registration = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (registration) await registration.unregister();
+    } catch (error) { /* private mode */ }
+    location.reload();
+  })();
+}
+
 /* ---------- boot ---------- */
-setText('todayLabel', new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }));
-state.selected = ASSETS.stocks[0];
+function marketState() {
+  // NSE equities: 09:15-15:30 IST, Monday to Friday. Holidays are not modelled.
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const get = (type) => (parts.find((part) => part.type === type) || {}).value;
+  const weekday = get('weekday');
+  const minutes = Number(get('hour')) * 60 + Number(get('minute'));
+  const open = !['Sat', 'Sun'].includes(weekday) && minutes >= 555 && minutes <= 930;
+  return open ? 'NSE open' : 'NSE closed';
+}
+
+setText('todayLabel', `${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })} · ${marketState()}`);
 updateSectorOptions();
-renderList();
-renderDetail(state.selected);
+const openingKey = keyFromUrl() || readJSON(KEY.selection);
+if (!openingKey || !selectAsset(openingKey)) {
+  state.selected = ASSETS.stocks[0];
+  renderList();
+  renderDetail(state.selected);
+}
 loadMarketCards();
 loadPulse('1M');
 loadRegime();
@@ -1770,6 +1860,13 @@ scheduleRefresh();
 window.nivedAppReady = true;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register(`sw-v2.js?v=${BUILD}`).catch(() => {});
+  });
+  // When a new worker takes over, reload once so the page and its cached
+  // assets are the same version. The session flag stops any reload loop.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (sessionStorage.getItem('nived.sw-reloaded')) return;
+    sessionStorage.setItem('nived.sw-reloaded', '1');
+    location.reload();
   });
 }

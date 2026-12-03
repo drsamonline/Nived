@@ -1,56 +1,21 @@
-/* Nived service worker — caches the app shell so repeat visits work offline.
-   Market data calls go to third-party hosts and are never cached here. */
-const VERSION = 'nived-v1.2';
-const SHELL = [
-  './',
-  './index.html',
-  './theme.css?v=1.2',
-  './assets/app.css?v=1.2',
-  './app.js?v=1.2',
-  './manifest.webmanifest',
-  './fonts/dm-sans-latin.woff2',
-  './fonts/manrope-latin.woff2',
-  './fonts/dm-sans-rupee.woff2',
-  './fonts/manrope-rupee.woff2',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(VERSION)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
-  );
+/* Kill switch for the v1.1/v1.2 service worker.
+ *
+ * That worker served the app shell stale-while-revalidate, so a deployed fix
+ * could take two visits to appear — and a browser holding the old HTML kept
+ * running the old code. Pages that still register this file will install this
+ * stub, which clears every cache and unregisters itself, so the next load comes
+ * straight from the network. The real worker now lives at sw-v2.js.
+ */
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Stale-while-revalidate: serve the cached shell instantly, refresh it in the background.
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(VERSION).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached || caches.match('./index.html'));
-      return cached || network;
-    })
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+    await self.registration.unregister();
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach((client) => client.navigate(client.url).catch(() => {}));
+  })());
 });

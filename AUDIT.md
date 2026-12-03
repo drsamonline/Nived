@@ -42,6 +42,16 @@ Reported symptom: no prices, no indices, no history. The cause was structural, n
 
 Verified after the change, with no interception and no fixtures: NIFTY 25,668.30 · SENSEX 84,064.22 · VIX 15.11 · Reliance ₹1,345.10 · gold $3,692.80 · Parag Parikh ₹97.44 · ICICI Balanced Advantage ₹91.59, all 9 funds on their correct schemes, 6 technical cells and a chart for each, no console or page errors. The published snapshot holds 34 price series and 9 funds, 0 missing.
 
+## v1.3 — the fix did not reach the browser
+
+After v1.2 deployed, the live site still showed "Could not load · retry" on a phone. The data pipeline was fine; the browser was running the previous release.
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| 18 | Critical | The service worker served `index.html` stale-while-revalidate, so a cached copy won over the network on every visit. A browser that had cached v1.1 kept running v1.1 — which had no snapshot code at all — until it happened to be refreshed twice. The fix was deployed and invisible. | Fixed — documents are now network-first (cache is only the offline fallback), versioned assets are cache-first, and the old worker is replaced by a kill-switch `sw.js` that clears every cache and unregisters itself. The new worker lives at `sw-v2.js`. |
+| 19 | High | A failed load said only "Could not load · retry", with no way to tell a blocked network from a missing file. | Fixed — the snapshot fetch retries once, records why each source failed, and the page shows it: "Live data could not be loaded — published snapshot: network blocked · bundled snapshot: HTTP 404", with a **Reload with fresh files** button that clears caches and unregisters the worker. |
+| 20 | Medium | `cache.addAll` for the shell failed as a unit if any single file was missing, which silently broke the whole install. | Fixed — each shell file is added independently and failures are tolerated. |
+
 ## Measured before and after
 
 | Metric | Before | After |
