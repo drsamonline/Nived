@@ -59,13 +59,20 @@ Everything here is descriptive and educational. Historical patterns and statisti
 
 ```
 index.html            markup and the static shell
-app.js                asset directory, data layer, analytics, rendering
+app.js                asset directory, data layer, rendering
+analytics.js          pure analytics (tested, no DOM)
 theme.css             design tokens and self-hosted @font-face rules
-assets/app.css        compiled Tailwind CSS (do not edit by hand)
+src/input.css         Tailwind source for the component CSS
+assets/app.css        compiled Tailwind CSS (generated — do not edit by hand)
 fonts/                Manrope and DM Sans, latin subsets plus a one-glyph rupee subset
 icons/                app icons for the web manifest
 manifest.webmanifest  installable web app metadata
-sw.js                 service worker: caches the shell for repeat visits
+sw-v2.js              service worker: network-first documents, cached assets
+sw.js                 kill switch for the v1.2 worker; unregisters itself
+scripts/fetch-market.mjs  server-side snapshot builder (Yahoo + AMFI)
+test/                 node --test suite for analytics.js
+data/market.json      committed snapshot seed, refreshed by the workflow
+LICENCE, NOTICE       MIT for the code; OFL and provider terms for fonts and data
 ```
 
 ## Run locally
@@ -88,14 +95,34 @@ All internal links are relative, so the site works from a project subfolder or a
 
 ## Editing the CSS
 
-`assets/app.css` is generated from Tailwind. To change styles, edit the component CSS in a Tailwind input file and rebuild:
+`assets/app.css` is generated from Tailwind and the sources are committed, so anyone can rebuild it:
 
 ```bash
-npm install tailwindcss@3
-npx tailwindcss -i input.css -o assets/app.css --minify
+npm install          # tailwindcss only, a dev dependency
+npm run build:css    # src/input.css + tailwind.config.js -> assets/app.css
+npm run watch:css    # same, on save
 ```
 
-with `content: ['./index.html', './app.js']` in `tailwind.config.js`.
+`tailwind.config.js` scans `index.html`, `app.js` and `analytics.js` for class names.
+
+## Tests
+
+```bash
+npm test             # node --test, no dependencies
+```
+
+`test/analytics.test.js` covers the price-series analytics and the AMFI scheme
+matcher, including the cases that once matched the wrong fund.
+
+## Refreshing the data by hand
+
+```bash
+npm run data         # writes data/market.json
+```
+
+On a runner without the egress proxy this is the same script the scheduled
+workflow runs; behind a proxy it shells out to curl, because Node's fetch
+ignores `HTTPS_PROXY`.
 
 ## Versioning
 

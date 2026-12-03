@@ -1,0 +1,44 @@
+# NOTICE
+
+Nived includes third-party typefaces and displays market data from third-party
+providers. Neither is covered by this repository's MIT licence.
+
+## Typefaces
+
+The files in `fonts/` are subsets of two Google Fonts families, redistributed
+under the **SIL Open Font License, Version 1.1**.
+
+| File | Family | Copyright notice (from the font's name table) |
+| --- | --- | --- |
+| `fonts/manrope-latin.woff2`, `fonts/manrope-rupee.woff2` | Manrope | Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope) |
+| `fonts/dm-sans-latin.woff2`, `fonts/dm-sans-rupee.woff2` | DM Sans | Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) |
+
+The `*-rupee.woff2` files are subsets of the same fonts reduced to the single
+glyph U+20B9 (₹), created with fontTools. A subset remains subject to the same
+licence as the original.
+
+Licence text: https://openfontlicense.org and https://scripts.sil.org/OFL
+
+The OFL permits bundling and redistribution, including in subset form, provided
+the copyright notice and licence travel with the font files. If you redistribute
+this repository or a built copy of the site, keep this file with it.
+
+## Market data
+
+| Data | Provider | Terms |
+| --- | --- | --- |
+| Share, index, ETF and futures prices | Yahoo Finance | Subject to Yahoo's Terms of Service. Fetched server-side by this project; not redistributed as a data product. |
+| Mutual-fund NAV | AMFI, published through MFAPI (https://www.mfapi.in) | AMFI publishes scheme NAVs for public information. |
+
+This repository stores a rolling snapshot of those figures in `data/market.json`
+so the dashboard can work without a browser-side API call. The snapshot is a
+cache for display, not a licensed redistribution of the underlying data; check
+each provider's terms before using it commercially or republishing it.
+
+Nothing in this project constitutes investment advice. See the footer of the
+site and README.
+
+## Everything else
+
+Tailwind CSS (build-time only, not shipped) is MIT licensed. The compiled
+`assets/app.css` contains Tailwind's utility output under the same MIT licence.

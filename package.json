@@ -1,0 +1,16 @@
+{
+  "name": "nived",
+  "version": "1.5.0",
+  "private": true,
+  "description": "Nived — a static India market research workspace",
+  "license": "MIT",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i src/input.css -o assets/app.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i src/input.css -o assets/app.css --watch",
+    "test": "node --test test/",
+    "data": "node scripts/fetch-market.mjs"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

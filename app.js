@@ -488,6 +488,13 @@ const ASSETS = {
    ========================================================================== */
 'use strict';
 
+/* Pure analytics live in analytics.js so they can be unit-tested without a DOM. */
+const {
+  isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
+  historicalAnalogs, predictionAnalogs, monthNumber, normalizeName,
+  pickScheme, parseDdMmYyyy, monthlyNav
+} = window.NivedAnalytics;
+
 /* ---------- formatting helpers ---------- */
 const $ = (id) => document.getElementById(id);
 const inr = (value, digits = 2) => Number(value).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -497,14 +504,9 @@ const dateText = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeri
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const isCurrentMonth = (time) => {
-  const now = new Date(), date = new Date(time);
-  return date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth();
-};
 /* A monthly bar for the month we are in is partial: its "close" is just the
    latest observation. Statistics use complete months so a half-finished month
    cannot read as a finished one. */
-const completeMonthly = (points) => (points.length > 2 && isCurrentMonth(points[points.length - 1].time) ? points.slice(0, -1) : points);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const mean = (values) => (values.length ? sum(values) / values.length : 0);
 
@@ -593,7 +595,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.4';
+const BUILD = '1.5';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -695,46 +697,9 @@ function pointsFromChart(payload) {
 }
 
 /* ---------- mutual fund NAV via MFAPI (AMFI data) ---------- */
-const normalizeName = (value) => String(value).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-function pickScheme(list, item) {
-  const wanted = normalizeName(item.name).split(' ').filter(Boolean);
-  const scored = list.map((row) => {
-    const name = normalizeName(row.schemeName);
-    const tokens = new Set(name.split(' '));
-    let score = wanted.filter((token) => tokens.has(token)).length / Math.max(1, wanted.length);
-    if (name.includes('direct')) score += 0.35;
-    else if (name.includes('regular')) score -= 0.4;
-    if (name.includes('growth')) score += 0.2;
-    if (/(idcw|dividend|bonus|payout)/.test(name)) score -= 0.6;
-    return { ...row, score };
-  }).sort((a, b) => b.score - a.score);
-  return scored[0];
-}
 
-function parseDdMmYyyy(value) {
-  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(value).trim());
-  if (!match) return NaN;
-  return Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
-}
 
-function monthlyNav(payload) {
-  const rows = (payload && payload.data ? payload.data : [])
-    .map((row) => ({ time: parseDdMmYyyy(row.date), close: parseFloat(row.nav) }))
-    .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.close) && point.close > 0)
-    .sort((a, b) => a.time - b.time);
-  const months = [];
-  rows.forEach((point) => {
-    const date = new Date(point.time);
-    const month = date.getUTCFullYear() * 12 + date.getUTCMonth();
-    if (months.length && months[months.length - 1].month === month) {
-      months[months.length - 1] = { month, time: point.time, close: point.close };
-    } else {
-      months.push({ month, time: point.time, close: point.close });
-    }
-  });
-  return months.map(({ time, close }) => ({ time, close }));
-}
 
 async function fetchFundSeries(item) {
   const cacheKey = KEY.fund + item.name;
@@ -759,7 +724,7 @@ async function fetchFundSeries(item) {
     const search = searchResult.data;
     if (!Array.isArray(search) || !search.length) throw new Error('AMFI scheme search returned nothing');
     const best = pickScheme(search, item);
-    if (!best || best.score < 0.45) throw new Error('No AMFI scheme matched this fund closely enough');
+    if (!best) throw new Error('No AMFI scheme name matches this fund, so no NAV history is shown');
     const navResult = await firstResponse(
       [{ url: `https://api.mfapi.in/mf/${best.schemeCode}`, route: 0 }],
       (response) => response.json(),
@@ -812,146 +777,11 @@ const typeOfKey = (key) => Object.keys(ASSETS).find((type) => ASSETS[type].some(
    Analytics — all descriptive, all computed from observed history only
    ========================================================================== */
 
-function forecastModel(points) {
-  const returns = [];
-  for (let i = 1; i < points.length; i += 1) returns.push(Math.log(points[i].close / points[i - 1].close));
-  const sample = returns.slice(-60);
-  if (sample.length < 12) return { annualDrift: 0, annualVol: 0.25 };
-  const average = mean(sample);
-  const variance = sample.reduce((total, value) => total + (value - average) ** 2, 0) / Math.max(1, sample.length - 1);
-  // Long-horizon drift is pulled hard toward zero: recent returns are not assumed to persist.
-  const annualDrift = clamp(average * 12 * 0.2, -0.08, 0.08);
-  const annualVol = clamp(Math.sqrt(variance * 12), 0.08, 1);
-  return { annualDrift, annualVol };
-}
 
-function historicalSignal(points) {
-  const closes = points.map((point) => point.close);
-  const last = closes[closes.length - 1];
-  const average = (n) => mean(closes.slice(-Math.min(n, closes.length)));
-  const momentum = (n) => (closes.length > n ? last / closes[closes.length - 1 - n] - 1 : 0);
-  const m3 = momentum(3), m6 = momentum(6), m12 = momentum(12);
-  const sma3 = average(3), sma6 = average(6), sma12 = average(12);
-  const recent = closes.slice(1).map((value, index) => Math.log(value / closes[index])).slice(-12);
-  const centre = mean(recent);
-  const vol = Math.sqrt(sum(recent.map((value) => (value - centre) ** 2)) / Math.max(1, recent.length - 1) * 12);
-  let gains = 0, losses = 0;
-  const daily = closes.slice(-15);
-  for (let i = 1; i < daily.length; i += 1) {
-    const delta = daily[i] - daily[i - 1];
-    if (delta > 0) gains += delta; else losses -= delta;
-  }
-  const rsi = gains + losses ? (100 * gains) / (gains + losses) : 50;
-  const peak = Math.max(...closes.slice(-Math.min(60, closes.length)));
-  const drawdown = last / peak - 1;
-  const trendPoints = (last > sma3 ? 1 : -1) + (last > sma6 ? 1 : -1) + (last > sma12 ? 1 : -1) + (m3 > 0 ? 1 : -1) + (m6 > 0 ? 1 : -1) + (m12 > 0 ? 1 : -1);
-  const score = Math.round(50 + trendPoints * 5);
-  const up = trendPoints >= 3, down = trendPoints <= -3;
-  const pct = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
-  return {
-    score,
-    label: up ? 'Constructive trend structure' : down ? 'Weak trend structure' : 'Mixed / range-bound structure',
-    tone: up ? 'tone-up' : down ? 'tone-down' : 'tone-flat',
-    text: `Composite trend score ${score}/100 from 3-, 6- and 12-month momentum plus price position against the 3-, 6- and 12-month averages. Momentum: 3M ${pct(m3)}, 6M ${pct(m6)}, 12M ${pct(m12)}. This is a descriptive technical score, not a probability of gains.`,
-    metrics: [
-      { label: '3-month return', value: pct(m3), note: last > sma3 ? 'Above 3M average' : 'Below 3M average' },
-      { label: '6-month return', value: pct(m6), note: last > sma6 ? 'Above 6M average' : 'Below 6M average' },
-      { label: '12-month return', value: pct(m12), note: last > sma12 ? 'Above 12M average' : 'Below 12M average' },
-      { label: 'RSI · 14 months', value: rsi.toFixed(0), note: rsi > 70 ? 'Historically stretched high' : rsi < 30 ? 'Historically stretched low' : 'Middle range' },
-      { label: 'Annualised volatility', value: `${(vol * 100).toFixed(1)}%`, note: 'From recent monthly returns' },
-      { label: 'Drawdown vs 5-year high', value: pct(drawdown), note: 'Latest close vs the 60-month peak' }
-    ],
-    features: [m3, m6, m12, last > sma6 ? 1 : -1, vol]
-  };
-}
 
-function historicalAnalogs(points, current) {
-  const closes = points.map((point) => point.close);
-  const rows = [];
-  for (let i = 13; i < closes.length - 6; i += 1) {
-    const prior = closes.slice(0, i + 1);
-    const price = prior[prior.length - 1];
-    const feature = [3, 6, 12].map((n) => price / prior[prior.length - 1 - n] - 1);
-    const avg6 = mean(prior.slice(-6));
-    const returns = prior.slice(1).map((value, index) => Math.log(value / prior[index])).slice(-12);
-    const centre = mean(returns);
-    const vol = Math.sqrt(sum(returns.map((value) => (value - centre) ** 2)) / Math.max(1, returns.length - 1) * 12);
-    feature.push(price > avg6 ? 1 : -1, vol);
-    const scales = [0.12, 0.2, 0.35, 2, 0.35];
-    const distance = Math.sqrt(sum(feature.map((value, index) => ((value - current.features[index]) / scales[index]) ** 2)));
-    rows.push({ distance, forward: [1, 3, 6].map((horizon) => closes[i + horizon] / price - 1) });
-  }
-  rows.sort((a, b) => a.distance - b.distance);
-  const pool = rows.slice(0, Math.min(24, Math.max(8, Math.ceil(rows.length * 0.2))));
-  if (pool.length < 6) {
-    return { summary: 'At least 18 monthly observations are needed for a meaningful analog study. No comparable sample is available yet.', cells: [] };
-  }
-  const labels = ['1M forward', '3M forward', '6M forward'];
-  const cells = labels.map((label, index) => {
-    const values = pool.map((row) => row.forward[index]).sort((a, b) => a - b);
-    const median = values[Math.floor(values.length / 2)];
-    const upShare = pool.filter((row) => row.forward[index] > 0).length / pool.length;
-    return {
-      label,
-      value: `${median >= 0 ? '+' : '−'}${Math.abs(median * 100).toFixed(1)}% median`,
-      note: `${Math.round(upShare * 100)}% positive · ${pool.length} matches`,
-      tone: median >= 0 ? 'tone-up' : 'tone-down'
-    };
-  });
-  return {
-    summary: `Compared the current 3/6/12-month momentum, 6-month trend position and volatility with the ${pool.length} nearest historical monthly setups. Forward returns are measured only after each past setup, so there is no look-ahead inside a comparison. This is a small, overlapping sample — not a calibrated forecast.`,
-    cells
-  };
-}
 
-function predictionAnalogs(points, horizon) {
-  const closes = points.map((point) => point.close);
-  const rows = [];
-  // Each setup uses only data available at that date; its outcome is taken strictly later.
-  for (let i = 13; i < closes.length - horizon; i += 1) {
-    const price = closes[i];
-    const momentum = (n) => price / closes[i - n] - 1;
-    const windowReturns = [];
-    for (let j = Math.max(1, i - 11); j <= i; j += 1) windowReturns.push(Math.log(closes[j] / closes[j - 1]));
-    const centre = mean(windowReturns);
-    const volatility = Math.sqrt(sum(windowReturns.map((value) => (value - centre) ** 2)) / Math.max(1, windowReturns.length - 1) * 12);
-    const avg6 = mean(closes.slice(i - 5, i + 1));
-    rows.push({
-      feature: [momentum(3), momentum(6), momentum(12), price > avg6 ? 1 : -1, volatility],
-      outcome: closes[i + horizon] / price - 1
-    });
-  }
-  if (rows.length < 8) return { enough: false, count: rows.length };
-  const now = closes.length - 1;
-  const spot = closes[now];
-  const recentReturns = [];
-  for (let j = Math.max(1, now - 11); j <= now; j += 1) recentReturns.push(Math.log(closes[j] / closes[j - 1]));
-  const centre = mean(recentReturns);
-  const volatility = Math.sqrt(sum(recentReturns.map((value) => (value - centre) ** 2)) / Math.max(1, recentReturns.length - 1) * 12);
-  const current = [
-    now >= 3 ? spot / closes[now - 3] - 1 : 0,
-    now >= 6 ? spot / closes[now - 6] - 1 : 0,
-    now >= 12 ? spot / closes[now - 12] - 1 : 0,
-    spot > mean(closes.slice(-6)) ? 1 : -1,
-    volatility
-  ];
-  const scales = [0.12, 0.2, 0.35, 2, 0.35];
-  rows.forEach((row) => { row.distance = Math.sqrt(sum(row.feature.map((value, index) => ((value - current[index]) / scales[index]) ** 2))); });
-  rows.sort((a, b) => a.distance - b.distance);
-  const matches = rows.slice(0, Math.min(24, Math.max(8, Math.ceil(rows.length * 0.2))));
-  const outcomes = matches.map((row) => row.outcome).sort((a, b) => a - b);
-  const median = outcomes[Math.floor(outcomes.length / 2)];
-  const positive = matches.filter((row) => row.outcome > 0).length / matches.length;
-  const negative = matches.filter((row) => row.outcome < 0).length / matches.length;
-  const label = median > 0.01 && positive >= 0.58 ? 'Bullish' : median < -0.01 && negative >= 0.58 ? 'Bearish' : 'Neutral';
-  return { enough: true, count: matches.length, median, positive, negative, label };
-}
 
 /* ---------- prediction journal (browser-local audit trail) ---------- */
-function monthNumber(time) {
-  const date = new Date(time);
-  return date.getUTCFullYear() * 12 + date.getUTCMonth();
-}
 function updatePredictionJournal(points, item, key) {
   const journal = readJSON(KEY.journal) || [];
   const latest = points[points.length - 1];
