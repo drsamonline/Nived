@@ -74,12 +74,12 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 | # | Enhancement | Why it matters | Effort |
 | --- | --- | --- | --- |
-| 6.1 | Commit the CSS build (`input.css`, `tailwind.config.js`, `package.json`) | `assets/app.css` cannot be rebuilt by anyone else | S |
-| 6.2 | Unit tests for the analytics (`node:test`) | `historicalSignal`, `predictionAnalogs`, `monthlyNav` are pure and untested | M |
+| 6.1 | ✔ Commit the CSS build (`src/input.css`, `tailwind.config.js`, `package.json`) | `npm run build:css` now reproduces `assets/app.css` byte for byte | done |
+| 6.2 | ✔ Unit tests for the analytics (`node:test`) | 17 cases in `test/analytics.test.js`; writing them found a wrong-scheme match in the browser path | done |
 | 6.3 | Puppeteer smoke test in CI | The fixture-driven audit script, committed | M |
 | 6.4 | ESLint + Prettier + a lint job | 1,700 lines of hand-written JS with no linter | S |
 | 6.5 | `CHANGELOG.md`, one version constant | The version is written in three places | S |
-| 6.6 | `LICENCE` (MIT) and `NOTICE` | Manrope and DM Sans are OFL and need attribution; Yahoo and MFAPI terms need stating | S |
+| 6.6 | ✔ `LICENCE` (MIT) and `NOTICE` | Font copyright notices read from the files themselves; provider terms stated | done |
 | 6.7 | `robots.txt`, `sitemap.xml`, `404.html` | Nothing tells crawlers what this is | S |
 | 6.8 | OG/Twitter cards and a preview image | Shared links render as a bare URL | S |
 | 6.9 | README screenshots | A dashboard repo with no picture of the dashboard | S |
@@ -106,8 +106,8 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 ## If you do five things next
 
-1. Commit the CSS build (6.1) — without it the repo cannot be maintained by anyone else.
-2. Add unit tests for the analytics (6.2) — the numbers are now correct and should stay that way.
-3. Alert on snapshot failure (6.11) — silent staleness is the one failure mode left.
+1. Alert on snapshot failure (6.11) — silent staleness is the one failure mode left.
+2. Puppeteer smoke test in CI (6.3) — the audit script exists, it just is not committed.
+3. Persist the sector filter and the saved filter (3.2) — selection already survives a reload.
 4. Deep links and persisted selection (2.4, 3.2) — the cheapest UX win.
 5. LICENCE + NOTICE (6.6) — the fonts are redistributed without attribution.
