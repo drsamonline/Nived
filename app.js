@@ -367,7 +367,7 @@ const ASSETS = {
     },
     {
       name: 'HDFC Index Fund NIFTY 50',
-      symbol: 'HDFC · Direct Growth',
+      symbol: 'HDFC Index · Direct Growth',
       exchange: 'MF',
       price: '₹ 214.68',
       change: '+0.42%',
@@ -395,7 +395,7 @@ const ASSETS = {
     },
     {
       name: 'ICICI Prudential Balanced Advantage',
-      symbol: 'ICICI Pru · Direct Growth',
+      symbol: 'ICICI Pru BAF · Direct Growth',
       exchange: 'MF',
       price: '₹ 72.91',
       change: '+0.16%',
@@ -451,7 +451,7 @@ const ASSETS = {
     },
     {
       name: 'HDFC Mid-Cap Opportunities Fund',
-      symbol: 'HDFC · Direct Growth',
+      symbol: 'HDFC Mid-Cap · Direct Growth',
       exchange: 'MF',
       price: '₹ 198.52',
       change: '−0.22%',
@@ -465,7 +465,7 @@ const ASSETS = {
     },
     {
       name: 'ICICI Prudential Nifty 50 Index Fund',
-      symbol: 'ICICI Pru · Direct Growth',
+      symbol: 'ICICI Pru Nifty 50 · Direct Growth',
       exchange: 'MF',
       price: '₹ 253.14',
       change: '+0.42%',
@@ -586,8 +586,10 @@ async function fetchChartJSON(target) {
    raw.githubusercontent.com sends CORS headers, so a static page can read it.
    This is the primary source; the relays below are the fallback. */
 const SNAPSHOT_URLS = [
-  'data/market.json',
-  'https://raw.githubusercontent.com/drsamonline/Nived/data/market.json'
+  // Published every 30 minutes by the data workflow, served with CORS.
+  'https://raw.githubusercontent.com/drsamonline/Nived/data/market.json',
+  // A copy committed with the site, used when the published one is unreachable.
+  'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
 let snapshotPromise = null;
@@ -603,18 +605,16 @@ async function fetchSnapshot(url) {
   }
 }
 
-/* A snapshot shipped with the site is used while it is fresh; once it ages out
-   we ask the published data branch, and take whichever is newer. That keeps a
-   stale copy in the repository from ever winning over a fresh one. */
+/* The published snapshot is the canonical source and is refreshed every half
+   hour; the copy committed with the site is the offline fallback. */
 function loadSnapshot() {
   if (snapshotPromise) return snapshotPromise;
   snapshotPromise = (async () => {
-    const local = await fetchSnapshot(SNAPSHOT_URLS[0]);
-    if (local && Date.now() - (local.generatedAt || 0) < SNAPSHOT_TTL) return local;
-    const remote = await fetchSnapshot(SNAPSHOT_URLS[1]);
-    if (!remote) return local;
-    if (!local) return remote;
-    return (remote.generatedAt || 0) > (local.generatedAt || 0) ? remote : local;
+    for (const url of SNAPSHOT_URLS) {
+      const snapshot = await fetchSnapshot(url);
+      if (snapshot) return snapshot;
+    }
+    return null;
   })();
   return snapshotPromise;
 }
@@ -720,10 +720,18 @@ function monthlyNav(payload) {
 }
 
 async function fetchFundSeries(item) {
-  const cacheKey = KEY.fund + item.symbol;
+  const cacheKey = KEY.fund + item.name;
   const cached = readJSON(cacheKey);
   if (cached && Date.now() - cached.savedAt < FUND_TTL && cached.points && cached.points.length) {
     return { points: cached.points, schemeName: cached.schemeName, schemeCode: cached.schemeCode, savedAt: cached.savedAt, stale: false };
+  }
+  const snapshot = await loadSnapshot();
+  const snapFund = snapshot && snapshot.funds && snapshot.funds[item.name];
+  if (snapFund && Array.isArray(snapFund.points) && snapFund.points.length) {
+    const savedAt = snapshot.generatedAt || Date.now();
+    const record = { savedAt, points: snapFund.points, schemeName: snapFund.schemeName, schemeCode: snapFund.schemeCode };
+    writeJSON(cacheKey, record);
+    return { ...record, stale: Date.now() - savedAt > SNAPSHOT_TTL, source: 'snapshot' };
   }
   try {
     const searchResult = await firstResponse(
@@ -771,7 +779,7 @@ const state = {
   pulseRange: '1M',
   prediction: null
 };
-const keyOf = (item) => `${item.exchange === 'MF' ? 'fund' : 'market'}:${item.symbol}`;
+const keyOf = (item) => (item.exchange === 'MF' ? `fund:${item.name}` : `market:${item.symbol}`);
 const sectorOf = (item) => item.type.split(' · ').at(-1);
 const typeOfKey = (key) => Object.keys(ASSETS).find((type) => ASSETS[type].some((item) => keyOf(item) === key));
 
@@ -1259,7 +1267,7 @@ async function loadAssetHistory(item) {
       const series = await fetchFundSeries(item);
       if (request !== historyRequest) return;
       record = buildRecord(item, series.points, 'INR', {
-        source: 'AMFI NAV history via MFAPI',
+        source: series.source === 'snapshot' ? 'AMFI NAV history (snapshot)' : 'AMFI NAV history via MFAPI',
         schemeName: series.schemeName,
         schemeCode: series.schemeCode,
         savedAt: series.savedAt,
