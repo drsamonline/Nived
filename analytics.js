@@ -21,6 +21,43 @@
   }
 
   /**
+   * Search that forgives a typo. Returns 3 for a substring hit, 2 for a token
+   * prefix hit, 1 for a single-edit typo on a word of four letters or more, and
+   * 0 when nothing matches.
+   */
+  function editDistance(a, b) {
+    const left = String(a), right = String(b);
+    if (Math.abs(left.length - right.length) > 2) return 3;
+    const rows = left.length + 1;
+    const cols = right.length + 1;
+    const grid = Array.from({ length: rows }, (_, i) => [i, ...Array(cols - 1).fill(0)]);
+    for (let j = 1; j < cols; j += 1) grid[0][j] = j;
+    for (let i = 1; i < rows; i += 1) {
+      for (let j = 1; j < cols; j += 1) {
+        const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+        grid[i][j] = Math.min(grid[i - 1][j] + 1, grid[i][j - 1] + 1, grid[i - 1][j - 1] + cost);
+        // A transposition costs one edit, so "relaince" still finds "reliance".
+        if (i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) {
+          grid[i][j] = Math.min(grid[i][j], grid[i - 2][j - 2] + 1);
+        }
+      }
+    }
+    return grid[rows - 1][cols - 1];
+  }
+
+  function searchScore(haystack, query) {
+    const text = String(haystack || '').toLowerCase();
+    const wanted = String(query || '').trim().toLowerCase();
+    if (!wanted) return 3;
+    if (text.includes(wanted)) return 3;
+    const tokens = text.split(/[^a-z0-9]+/).filter(Boolean);
+    const words = wanted.split(/\s+/).filter(Boolean);
+    if (words.every((word) => tokens.some((token) => token.startsWith(word)))) return 2;
+    if (words.every((word) => word.length >= 4 && tokens.some((token) => token.length >= 4 && editDistance(word, token) <= 1))) return 1;
+    return 0;
+  }
+
+  /**
    * A tiny path for the directory rows: the last N closes, scaled into a box.
    * Returns null when there is too little to draw, so a row can show nothing
    * rather than a misleading flat line.
@@ -296,6 +333,7 @@ function predictionAnalogs(points, horizon) {
   return {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
-    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath
+    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath,
+    searchScore, editDistance
   };
 }));

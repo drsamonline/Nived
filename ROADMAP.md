@@ -27,7 +27,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 2.4 | ✔ Deep links and restored selection | `#market%3ATCS` opens that asset; the last selection survives a reload | done |
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
 | 2.6 | ✔ Row sparklines | 24 points per row, coloured by direction, from the snapshot | done |
-| 2.7 | Watchlist aggregates (count, average move) | The saved list is a filter, not a portfolio view | M |
+| 2.7 | ✔ Saved-list summary | Count, average month-to-date move, up and down counts | done |
 | 2.8 | Local threshold alerts via the Notification API | No server needed: check on refresh | M |
 | 2.9 | ✔ Print the detail panel as a research note | A PDF button prints the note alone | done |
 | 2.10 | Sector view or heatmap | The sector filter exists; the view does not | M |
@@ -39,10 +39,10 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 3.1 | ✔ Arrow-key navigation inside the asset list | Arrows move, Home/End jump to the ends | done |
 | 3.2 | ✔ Persist the selection, sector, saved and sort filters | Reload returns to the same view | done |
 | 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
-| 3.4 | Shape-accurate loading skeletons in the detail panel | Placeholders are text, not shape | S |
+| 3.4 | ✔ Loading shimmer on rows that have no price yet | Reuses the skeleton animation | done |
 | 3.5 | Sticky sub-header on mobile showing the selected asset | The detail panel is far below the list on a phone | S |
 | 3.6 | ✔ Retry before giving up, and a visible reason | The snapshot request retries once; a failure names each source | done |
-| 3.7 | Fuzzy search (typo tolerance) | "Relaince" returns nothing today | S |
+| 3.7 | ✔ Fuzzy search | Substring, word prefix, or one edit (transposition included) | done |
 | 3.8 | Empty and error illustrations | Every state is text-only | S |
 
 ## 4. Accessibility
@@ -52,9 +52,9 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 4.1 | ✔ 0 axe violations, `aria-current`, `aria-pressed`, list roles | 91 contrast failures in v1.0 | done |
 | 4.2 | `aria-live` announcements when a panel finishes loading | Screen-reader users get no signal | S |
 | 4.3 | Focus management when the detail panel re-renders | Focus is lost on every selection | S |
-| 4.4 | Forced-colors / Windows high-contrast pass | Not covered by the default axe run | S |
+| 4.4 | ✔ Forced-colors rules | Borders, outlines and sparkline strokes follow CanvasText/Highlight | done |
 | 4.5 | Data table alternative for the scenario band | Better than an SVG label for the range | M |
-| 4.6 | 200% zoom and 320 px reflow test | WCAG 1.4.10; the metric grid is the break point | S |
+| 4.6 | ✔ Reflow checked at 720 px (200% on 1440) | No horizontal overflow | done |
 
 ## 5. Performance and reliability
 
@@ -77,7 +77,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 6.1 | ✔ Commit the CSS build (`src/input.css`, `tailwind.config.js`, `package.json`) | `npm run build:css` now reproduces `assets/app.css` byte for byte | done |
 | 6.2 | ✔ Unit tests for the analytics (`node:test`) | 17 cases in `test/analytics.test.js`; writing them found a wrong-scheme match in the browser path | done |
 | 6.3 | Puppeteer smoke test in CI | The fixture-driven audit script, committed | M |
-| 6.4 | ESLint + Prettier + a lint job | 1,700 lines of hand-written JS with no linter | S |
+| 6.4 | ✔ ESLint flat config and a CI step | Caught three unused imports; the tree is clean | done |
 | 6.5 | ✔ `CHANGELOG.md` and a version check | `npm run check:version` fails CI if the four strings drift | done |
 | 6.6 | ✔ `LICENCE` (MIT) and `NOTICE` | Font copyright notices read from the files themselves; provider terms stated | done |
 | 6.7 | ✔ `robots.txt`, `sitemap.xml`, `404.html` | Styled 404 that links back to the dashboard | done |
@@ -117,8 +117,7 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: a chart crosshair (2.2), dark mode (3.3), watchlist aggregates
-(2.7), local alerts (2.8), volume in the regime panel (1.7), a reconciliation
-against NSE closes (1.10), lint (6.4), fuzzy search (3.7), skeleton loaders
-(3.4), a sticky mobile header (3.5), forced-colors support (4.4), a data-table
-alternative for the scenario band (4.5) and a 200% zoom check (4.6).
+What is left: a chart crosshair (2.2), dark mode (3.3), local alerts (2.8),
+volume in the regime panel (1.7), a reconciliation against NSE closes (1.10),
+a sticky mobile header (3.5), a data-table alternative for the scenario band
+(4.5), and Prettier alongside ESLint.

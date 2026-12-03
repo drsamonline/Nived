@@ -37,6 +37,9 @@ jobs:
           # downloading a second browser.
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
 
+      - name: Lint
+        run: npm run lint
+
       - name: The version strings agree
         run: npm run check:version
 

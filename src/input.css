@@ -1410,6 +1410,38 @@
   }
 }
 
+/* Windows high-contrast mode: keep the shapes readable when the palette is
+   replaced, and never rely on a background colour alone. */
+@media (forced-colors: active) {
+  .metric-card,
+  .panel,
+  .asset-row.is-active,
+  .regime-box,
+  .detail-section-tint {
+    border: 1px solid CanvasText;
+  }
+
+  .asset-row.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .tone-up,
+  .tone-down,
+  .tone-flat,
+  .tone-muted {
+    color: CanvasText;
+  }
+
+  .dot {
+    forced-color-adjust: none;
+  }
+
+  .asset-spark svg path {
+    stroke: CanvasText;
+  }
+}
+
 @media print {
   /* Print only the research note: the detail panel, without the controls. */
   .sidebar,

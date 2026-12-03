@@ -18,7 +18,8 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
   - a walk-forward analog study of similar past setups.
 - **Saved assets and CSV export** — star any row to keep it in this browser; export the current group as CSV.
 - **Compare** — pick a second asset in the detail panel and both series are rebased to 100 on their shared months, with the total return of each leg in the legend.
-- **A populated directory** — every row shows its latest close, month-to-date change and a sparkline of its recent path, sortable by name, price or change. The sector, saved and sort filters survive a reload.
+- **A populated directory** — every row shows its latest close, month-to-date change and a sparkline of its recent path, sortable by name, price or change. The sector, saved and sort filters survive a reload, and a saved list reports its own count and average move.
+- **Forgiving search** — a substring, a word prefix, or one typo ("relaince") still finds the asset.
 - **Chart range** — 1Y, 3Y or 5Y on the detail chart; statistics always use the full history.
 - **Print or save as PDF** — the PDF button in the detail panel prints the research note alone: price, source line, chart, technicals and the disclaimer, without the rest of the page.
 
@@ -123,6 +124,7 @@ npm run watch:css    # same, on save
 
 ```bash
 npm test              # everything
+npm run lint          # eslint, no dependencies beyond the dev ones
 npm run check:version # the release number agrees across index.html, app.js and sw-v2.js
 npm run test:unit    # analytics only — no browser needed
 npm run test:smoke   # browser smoke test against data/market.json
@@ -137,6 +139,8 @@ npm run test:smoke   # browser smoke test against data/market.json
   rebasing both to 100.
 - `test/sparkline.test.js` — the row sparkline path: scaling, direction,
   sampling and a flat series.
+- `test/search.test.js` — the typo-tolerant search: substrings, word prefixes,
+  a single transposition, and nonsense that must not match.
 - `test/smoke.test.js` — loads the real page in Chrome with every external
   request blocked, so it must render from the committed snapshot: index value,
   price, 24 rows, six technical cells, a chart, a working deep link, no page
@@ -146,7 +150,7 @@ npm run test:smoke   # browser smoke test against data/market.json
 
 | Workflow | Runs | Fails when |
 | --- | --- | --- |
-| `CI` | every push and pull request | a test fails, or `assets/app.css` no longer matches `src/input.css` |
+| `CI` | every push and pull request | a test fails, lint reports an error, the version strings disagree, or `assets/app.css` no longer matches `src/input.css` |
 | `Market data snapshot` | every 30 minutes | the snapshot is incomplete — a missing ticker, fewer than 8 funds, or fewer than 30 series |
 
 The snapshot is published before it is checked, so a red run still leaves the

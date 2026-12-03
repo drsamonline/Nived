@@ -491,8 +491,8 @@ const ASSETS = {
 /* Pure analytics live in analytics.js so they can be unit-tested without a DOM. */
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
-  historicalAnalogs, predictionAnalogs, monthNumber, normalizeName,
-  pickScheme, parseDdMmYyyy, monthlyNav, alignSeries, sparkPath
+  historicalAnalogs, predictionAnalogs, monthNumber, pickScheme, monthlyNav,
+  alignSeries, sparkPath, searchScore
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
@@ -502,7 +502,6 @@ const money = (value, currency, digits = 2) => `${currency === 'INR' ? '₹' : '
 const signedPct = (value, digits = 2) => `${value >= 0 ? '+' : '−'}${inr(Math.abs(value), digits)}%`;
 const dateText = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* A monthly bar for the month we are in is partial: its "close" is just the
    latest observation. Statistics use complete months so a half-finished month
@@ -596,7 +595,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.0';
+const BUILD = '2.1';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -948,10 +947,32 @@ function rowHtml(item) {
       <span class="asset-badge ${record ? tone : 'tone-muted'}">${esc(badge)}</span>
       <span class="asset-text"><strong>${esc(item.name)}</strong><span>${esc(item.symbol)} · ${esc(item.type)}</span></span>
       <span class="asset-spark ${record ? tone : 'tone-muted'}">${spark}</span>
-      <span class="asset-quote"><strong>${price}</strong><span class="${tone}">${change}</span></span>
+      <span class="asset-quote"><strong class="${record ? '' : 'skeleton-text'}">${price}</strong><span class="${tone}">${change}</span></span>
     </button>
     <button type="button" class="star-btn ${isSaved ? 'is-on' : ''}" data-star="${esc(key)}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove' : 'Save'} ${esc(item.name)}">${isSaved ? '★' : '☆'}</button>
   </div>`;
+}
+
+function renderSavedSummary() {
+  const node = $('savedSummary');
+  if (!node) return;
+  const saved = ASSETS[state.type].filter((item) => state.saved.has(keyOf(item)));
+  if (!state.savedOnly || saved.length < 2) {
+    node.hidden = true;
+    node.textContent = '';
+    return;
+  }
+  const loaded = saved.map((item) => state.history.get(keyOf(item))).filter(Boolean);
+  if (!loaded.length) {
+    node.hidden = true;
+    return;
+  }
+  const average = loaded.reduce((total, record) => total + record.changePct, 0) / loaded.length;
+  const up = loaded.filter((record) => record.changePct > 0).length;
+  const down = loaded.filter((record) => record.changePct < 0).length;
+  const format = `${average >= 0 ? '+' : '−'}${Math.abs(average).toFixed(2)}%`;
+  node.hidden = false;
+  node.textContent = `${saved.length} saved · average month to date ${format} · ${up} up, ${down} down`;
 }
 
 function sortValue(item, field) {
@@ -1016,12 +1037,13 @@ function renderList() {
   const query = (searchEl.value || '').trim().toLowerCase();
   const sector = $('sectorFilter').value;
   const items = sortItems(ASSETS[state.type].filter((item) => {
-    const haystack = `${item.name} ${item.symbol} ${item.type}`.toLowerCase();
+    const haystack = `${item.name} ${item.symbol} ${item.type}`;
     const sectorOk = sector === 'all' || sectorOf(item) === sector;
     const savedOk = !state.savedOnly || state.saved.has(keyOf(item));
-    return haystack.includes(query) && sectorOk && savedOk;
+    return searchScore(haystack, query) > 0 && sectorOk && savedOk;
   }));
   $('assetCount').textContent = `${items.length} of ${ASSETS[state.type].length} assets`;
+  renderSavedSummary();
   if (!items.length) {
     const reason = state.savedOnly && !query
       ? 'No saved assets in this group yet. Use the ☆ button on any row to save it here.'

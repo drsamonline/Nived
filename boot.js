@@ -4,20 +4,20 @@
   'use strict';
 
   function show(message) {
-    var panel = document.getElementById('appError');
+    const panel = document.getElementById('appError');
     if (!panel) return;
     panel.hidden = false;
     panel.textContent = message;
   }
 
   window.addEventListener('error', function (event) {
-    var detail = event && (event.message || event.filename) ? ' (' + (event.message || event.filename) + ')' : '';
-    show('A dashboard feature failed to start' + detail + '. The asset directory still works; reload to retry market data.');
+    const detail = event && (event.message || event.filename) ? ` (${event.message || event.filename})` : '';
+    show(`A dashboard feature failed to start${detail}. The asset directory still works; reload to retry market data.`);
   }, true);
 
   window.addEventListener('unhandledrejection', function (event) {
-    var reason = event && event.reason && (event.reason.message || event.reason);
-    show('A dashboard request could not finish' + (reason ? ' (' + reason + ')' : '') + '. Reload to retry.');
+    const reason = event && event.reason && (event.reason.message || event.reason);
+    show(`A dashboard request could not finish${reason ? ` (${reason})` : ''}. Reload to retry.`);
   });
 
   // If the main script never reports ready, say so instead of showing a blank shell.

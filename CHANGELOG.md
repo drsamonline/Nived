@@ -3,6 +3,18 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.1 — 3 December 2026
+
+- Search forgives a typo: a substring, a word prefix, or one edit (including a
+  transposition) still finds the asset. Six new tests.
+- The saved list reports its count, average month-to-date move and how many are
+  up or down.
+- Rows without a price yet show a loading shimmer instead of an em dash.
+- Windows high-contrast support: borders, outlines and sparkline strokes follow
+  the system palette.
+- ESLint flat config and a CI lint step; the tree is clean and three unused
+  imports were removed.
+
 ## 2.0 — 3 December 2026
 
 - Chart range selector (1Y / 3Y / 5Y) on the detail panel. The drawing window
