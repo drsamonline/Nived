@@ -5,14 +5,14 @@
  * changes with the release. Market data comes from the data branch and is
  * cached separately with a short lifetime.
  */
-const VERSION = 'nived-v2.5';
+const VERSION = 'nived-v2.6';
 const SHELL = [
   './index.html',
-  './theme.css?v=2.5',
-  './assets/app.css?v=2.5',
-  './boot.js?v=2.5',
-  './analytics.js?v=2.5',
-  './app.js?v=2.5',
+  './theme.css?v=2.6',
+  './assets/app.css?v=2.6',
+  './boot.js?v=2.6',
+  './analytics.js?v=2.6',
+  './app.js?v=2.6',
   './manifest.webmanifest',
   './fonts/dm-sans-latin.woff2',
   './fonts/manrope-latin.woff2',

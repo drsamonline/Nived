@@ -3,6 +3,12 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.6 — 3 December 2026
+
+- A theme switch in the top bar: Auto, Light or Dark. The choice is kept and
+  applied by `boot.js` before first paint, so there is no flash. The dark rules
+  now key off `data-theme`, which is what makes a manual choice possible.
+
 ## 2.5 — 3 December 2026
 
 - Dark theme that follows the system setting. Surfaces, text, chips, inputs and

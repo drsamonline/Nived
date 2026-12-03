@@ -1,7 +1,38 @@
 /* Boot guard — kept in a file rather than inline so the page can run under a
-   strict Content-Security-Policy with no inline script. */
+   strict Content-Security-Policy with no inline script.
+   It also decides the theme before first paint, so there is no flash. */
 (function () {
   'use strict';
+
+  const STORAGE_KEY = 'nived.theme';
+
+  function stored() {
+    try {
+      const value = window.localStorage.getItem(STORAGE_KEY);
+      return value === 'light' || value === 'dark' ? value : 'system';
+    } catch (error) {
+      return 'system';
+    }
+  }
+
+  function resolve(choice) {
+    if (choice === 'light' || choice === 'dark') return choice;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  // Exposed so app.js can re-apply when the user changes the setting.
+  window.nivedTheme = {
+    choice: stored,
+    resolve,
+    apply(choice) {
+      const theme = resolve(choice);
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+      return theme;
+    }
+  };
+
+  window.nivedTheme.apply(stored());
 
   function show(message) {
     const panel = document.getElementById('appError');

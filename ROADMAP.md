@@ -117,6 +117,7 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: a reconciliation against NSE's published closes (1.10), Prettier
-alongside ESLint, an opt-in system notification for a triggered alert, and a
-manual theme switch for people who want the opposite of their system setting.
+What is left: a reconciliation against NSE's published closes (1.10) — blocked,
+because every second source I could find is unreachable from this sandbox —
+Prettier alongside ESLint, and an opt-in system notification for a triggered
+alert.

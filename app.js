@@ -603,7 +603,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.5';
+const BUILD = '2.6';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -1980,6 +1980,36 @@ $('watchlistFilter').addEventListener('click', (event) => {
 });
 
 $('exportAssets').addEventListener('click', exportCsv);
+
+/* Theme: follow the system, or pin light or dark. boot.js applies it before
+   first paint; this only handles the switch. */
+const THEME_ORDER = ['system', 'light', 'dark'];
+const THEME_LABEL = { system: 'Auto', light: 'Light', dark: 'Dark' };
+const THEME_ICON = { system: '◐', light: '☀', dark: '☾' };
+
+function renderTheme() {
+  const choice = window.nivedTheme ? window.nivedTheme.choice() : 'system';
+  setText('themeLabel', THEME_LABEL[choice]);
+  setText('themeIcon', THEME_ICON[choice]);
+  const button = $('themeBtn');
+  if (button) button.setAttribute('aria-label', `Theme: ${THEME_LABEL[choice]}. Activate to change.`);
+}
+
+$('themeBtn').addEventListener('click', () => {
+  const current = window.nivedTheme.choice();
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(current) + 1) % THEME_ORDER.length];
+  try { localStorage.setItem('nived.theme', next); } catch (error) { /* private mode */ }
+  window.nivedTheme.apply(next);
+  renderTheme();
+});
+
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (window.nivedTheme.choice() === 'system') window.nivedTheme.apply('system');
+  });
+}
+
+renderTheme();
 
 function saveAlert(direction, priceValue) {
   const item = state.selected;
