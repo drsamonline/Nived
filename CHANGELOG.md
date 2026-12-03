@@ -3,6 +3,11 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.8 — 3 December 2026
+
+- 1D now shows the last session rather than five days of intraday bars, so the
+  four periods no longer read as duplicates of each other.
+
 ## 2.7 — 3 December 2026
 
 - Fixed the dead period buttons. The pulse chart offered 1D/1W/1M/1Y but the

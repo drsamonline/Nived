@@ -609,7 +609,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.7';
+const BUILD = '2.8';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -1685,6 +1685,12 @@ async function loadPulse(range = state.pulseRange) {
   try {
     if (!fetched || !points.length) throw new Error('No closes returned');
     if (request !== pulseRequest) return;
+    // 1D means the last session, not five days of intraday bars.
+    if (range === '1D' && points.length > 2) {
+      const session = new Date(points[points.length - 1].time).toDateString();
+      const today = points.filter((point) => new Date(point.time).toDateString() === session);
+      if (today.length > 2) points = today;
+    }
     drawPulse(points, fetched);
   } catch (error) {
     if (request !== pulseRequest) return;
