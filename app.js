@@ -596,7 +596,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.9';
+const BUILD = '2.0';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -763,6 +763,7 @@ const state = {
   history: new Map(),
   pulseRange: '1M',
   compare: null,
+  chartRange: '5y',
   lastTrade: 0,
   prediction: null
 };
@@ -771,12 +772,15 @@ const keyFromUrl = () => {
   try { return decodeURIComponent((location.hash || '').replace(/^#/, '')) || null; } catch (error) { return null; }
 };
 function rememberFilters() {
-  writeJSON(KEY.filters, { sector: $('sectorFilter').value, savedOnly: state.savedOnly, sort: state.sort });
+  writeJSON(KEY.filters, { sector: $('sectorFilter').value, savedOnly: state.savedOnly, sort: state.sort, chartRange: state.chartRange });
 }
+
+const rangeMonths = { '1y': 12, '3y': 36, '5y': 60 };
 
 function applyFilters() {
   const saved = readJSON(KEY.filters) || {};
   if (saved.sort && $('sortBy')) { $('sortBy').value = saved.sort; state.sort = saved.sort; }
+  if (saved.chartRange && rangeMonths[saved.chartRange]) state.chartRange = saved.chartRange;
   state.savedOnly = Boolean(saved.savedOnly);
   const button = $('watchlistFilter');
   if (button) {
@@ -1135,6 +1139,11 @@ function detailShell(item) {
           <p id="chartSubtitle" class="mt-1 text-[10px] text-slate-600">Fetching monthly closes…</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <div class="segmented" role="group" aria-label="Chart range">
+            <button class="range-btn chart-range ${state.chartRange === '1y' ? 'is-on' : ''}" type="button" data-range-months="12" aria-pressed="${state.chartRange === '1y'}">1Y</button>
+            <button class="range-btn chart-range ${state.chartRange === '3y' ? 'is-on' : ''}" type="button" data-range-months="36" aria-pressed="${state.chartRange === '3y'}">3Y</button>
+            <button class="range-btn chart-range ${state.chartRange === '5y' ? 'is-on' : ''}" type="button" data-range-months="60" aria-pressed="${state.chartRange === '5y'}">5Y</button>
+          </div>
           <label class="compare-label" for="compareWith">Compare
             <select id="compareWith" class="select select-sm">
               <option value="">Nothing</option>
@@ -1305,8 +1314,7 @@ function paintHistory(item, record) {
     ? `${record.source} · ${record.schemeName} (code ${record.schemeCode})${record.stale ? ' · saved copy' : ''}`
     : `${record.source} · ${currency}${record.stale ? ' · saved copy, refresh for the latest' : ''} · fetched ${dateText(record.savedAt)}`;
   setText('dataLine', line);
-  const monthNote = record.partial ? ` · ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is in progress, so statistics use complete months only` : '';
-  setText('chartSubtitle', `${points.length} monthly observations · through ${dateText(record.asOf)}${monthNote}${record.stale ? ' · saved copy' : ''}`);
+
 
   renderDetailChart(item, record);
   const forecastNode = $('forecastStats');
@@ -1338,9 +1346,21 @@ function paintHistory(item, record) {
   renderPredictionPanel(complete, item, keyOf(item));
 }
 
+function chartCaption(record, months) {
+  const prefix = months < 60 ? `last ${months} months · ` : '';
+  const partial = record.partial
+    ? ` · ${new Date(record.asOf).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })} is in progress, so statistics use complete months only`
+    : '';
+  return `${prefix}${record.points.length} monthly observations · through ${dateText(record.asOf)}${partial}${record.stale ? ' · saved copy' : ''}`;
+}
+
 function renderDetailChart(item, record) {
   const chartNode = $('longChart');
   if (!chartNode) return;
+  setText('chartSubtitle', chartCaption(record, rangeMonths[state.chartRange] || 60));
+  // The range selector trims the drawing only; every statistic keeps the full history.
+  const months = rangeMonths[state.chartRange] || 60;
+  const view = record.points.slice(-months);
   chartNode.classList.remove('flex', 'items-center', 'justify-center', 'text-center', 'text-xs', 'text-slate-600', 'p-4');
   const tag = $('scenarioTag');
   const compareRecord = state.compare ? state.history.get(state.compare) : null;
@@ -1350,7 +1370,7 @@ function renderDetailChart(item, record) {
   const showScenario = (visible) => scenario.forEach((node) => { if (node) node.hidden = !visible; });
 
   if (other && compareRecord) {
-    const aligned = alignSeries(record.points, compareRecord.points);
+    const aligned = alignSeries(view, compareRecord.points.slice(-months));
     if (aligned) {
       showScenario(false);
       chartNode.innerHTML = buildCompareChart(aligned, item.name, other.name);
@@ -1359,7 +1379,7 @@ function renderDetailChart(item, record) {
     }
   }
   showScenario(true);
-  chartNode.innerHTML = buildChart(record.points, record.currency);
+  chartNode.innerHTML = buildChart(view, record.currency);
 }
 
 function buildCompareChart(aligned, nameA, nameB) {
@@ -1722,14 +1742,28 @@ document.addEventListener('click', (event) => {
     if (typeButton.closest('.sidebar')) $('watchlist').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
-  const rangeButton = event.target.closest('.range-btn');
+  const rangeButton = event.target.closest('.chart-range');
   if (rangeButton) {
-    document.querySelectorAll('.range-btn').forEach((button) => {
+    const chosen = rangeButton.dataset.rangeMonths === '12' ? '1y' : rangeButton.dataset.rangeMonths === '36' ? '3y' : '5y';
+    state.chartRange = chosen;
+    document.querySelectorAll('.chart-range').forEach((button) => {
       const on = button === rangeButton;
       button.classList.toggle('is-on', on);
       button.setAttribute('aria-pressed', String(on));
     });
-    loadPulse(rangeButton.dataset.range);
+    rememberFilters();
+    const current = state.selected && state.history.get(keyOf(state.selected));
+    if (current) renderDetailChart(state.selected, current);
+    return;
+  }
+  const pulseButton = event.target.closest('.range-btn:not(.chart-range)');
+  if (pulseButton) {
+    document.querySelectorAll('#pulseRanges .range-btn').forEach((button) => {
+      const on = button === pulseButton;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
+    loadPulse(pulseButton.dataset.range);
   }
 });
 

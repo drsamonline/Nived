@@ -21,7 +21,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 | # | Enhancement | Why it matters | Effort |
 | --- | --- | --- | --- |
-| 2.1 | Range selector on the detail chart (1Y/3Y/5Y/10Y/Max) | Five years is hard-coded | S |
+| 2.1 | ✔ Range selector on the detail chart (1Y/3Y/5Y) | The snapshot holds five years, so Max is 5Y | done |
 | 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
 | 2.3 | ✔ Compare mode: two assets normalised to 100 | A select in the detail panel; both series aligned on shared months | done |
 | 2.4 | ✔ Deep links and restored selection | `#market%3ATCS` opens that asset; the last selection survives a reload | done |
@@ -78,12 +78,12 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 6.2 | ✔ Unit tests for the analytics (`node:test`) | 17 cases in `test/analytics.test.js`; writing them found a wrong-scheme match in the browser path | done |
 | 6.3 | Puppeteer smoke test in CI | The fixture-driven audit script, committed | M |
 | 6.4 | ESLint + Prettier + a lint job | 1,700 lines of hand-written JS with no linter | S |
-| 6.5 | `CHANGELOG.md`, one version constant | The version is written in three places | S |
+| 6.5 | ✔ `CHANGELOG.md` and a version check | `npm run check:version` fails CI if the four strings drift | done |
 | 6.6 | ✔ `LICENCE` (MIT) and `NOTICE` | Font copyright notices read from the files themselves; provider terms stated | done |
-| 6.7 | `robots.txt`, `sitemap.xml`, `404.html` | Nothing tells crawlers what this is | S |
-| 6.8 | OG/Twitter cards and a preview image | Shared links render as a bare URL | S |
+| 6.7 | ✔ `robots.txt`, `sitemap.xml`, `404.html` | Styled 404 that links back to the dashboard | done |
+| 6.8 | ✔ OG/Twitter cards and a preview image | 1200×630 image generated with the brand gradient | done |
 | 6.9 | README screenshots | A dashboard repo with no picture of the dashboard | S |
-| 6.10 | CSP `<meta>` and a privacy note about the relays | Relays see request URLs; say so on the page | S |
+| 6.10 | ✔ CSP `<meta>`, no inline script | `script-src 'self'`; the boot guard moved to `boot.js` | done |
 | 6.11 | Alert when the snapshot job fails or a ticker disappears | The job failing silently leaves stale numbers | S |
 
 ## 7. Coverage and content
@@ -117,8 +117,8 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left is smaller: a range selector on the chart (2.1), a crosshair
-(2.2), dark mode (3.3), watchlist aggregates (2.7), local alerts (2.8), volume
-in the regime panel (1.7), a reconciliation against NSE closes (1.10), lint
-(6.4), a changelog (6.5), SEO files (6.7, 6.8) and a CSP with a privacy note
-(6.10).
+What is left: a chart crosshair (2.2), dark mode (3.3), watchlist aggregates
+(2.7), local alerts (2.8), volume in the regime panel (1.7), a reconciliation
+against NSE closes (1.10), lint (6.4), fuzzy search (3.7), skeleton loaders
+(3.4), a sticky mobile header (3.5), forced-colors support (4.4), a data-table
+alternative for the scenario band (4.5) and a 200% zoom check (4.6).

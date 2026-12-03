@@ -7,7 +7,21 @@
   <meta name="theme-color" content="#f3f5f7">
   <meta name="description" content="Nived is an India-focused market research workspace: index levels, listed companies, mutual fund NAV history, metals and ETFs, with transparent data and risk-aware analysis.">
   <meta name="application-name" content="Nived">
-  <meta name="nived-build" content="1.9">
+  <link rel="canonical" href="https://drsamonline.github.io/Nived/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Nived">
+  <meta property="og:title" content="Nived — India Market Intelligence">
+  <meta property="og:description" content="A static research workspace for Indian markets: index levels, listed companies, mutual-fund NAV history, metals and ETFs, with the source and date of every number.">
+  <meta property="og:url" content="https://drsamonline.github.io/Nived/">
+  <meta property="og:image" content="https://drsamonline.github.io/Nived/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nived — India Market Intelligence">
+  <meta name="twitter:description" content="Index levels, listed companies, mutual-fund NAV history, metals and ETFs — with the source and date of every number.">
+  <meta name="twitter:image" content="https://drsamonline.github.io/Nived/og-image.png">
+  <meta name="nived-build" content="2.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://query1.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://api.mfapi.in; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
@@ -15,25 +29,9 @@
   <title>Nived — India Market Intelligence</title>
   <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="theme.css?v=1.9">
-  <link rel="stylesheet" href="assets/app.css?v=1.9">
-  <script>
-    // Show a useful message if the dashboard script fails, instead of a blank page.
-    window.addEventListener('error', function (event) {
-      var panel = document.getElementById('appError');
-      if (!panel || panel.dataset.dismissed === '1') return;
-      var detail = event && (event.message || event.filename) ? ' (' + (event.message || event.filename) + ')' : '';
-      panel.hidden = false;
-      panel.textContent = 'A dashboard feature failed to start' + detail + '. The asset directory still works; reload to retry market data.';
-    }, true);
-    window.setTimeout(function () {
-      if (window.nivedAppReady) return;
-      var panel = document.getElementById('appError');
-      if (!panel) return;
-      panel.hidden = false;
-      panel.textContent = 'The page is visible but its dashboard script did not start. Check that app.js is in the project root, then reload.';
-    }, 8000);
-  </script>
+  <link rel="stylesheet" href="theme.css?v=2.0">
+  <link rel="stylesheet" href="assets/app.css?v=2.0">
+  <script src="boot.js?v=2.0"></script>
 </head>
 
 <body class="min-h-screen">
@@ -364,15 +362,15 @@
           <span>Historical patterns and statistical ranges are uncertain and may fail. Data may be delayed. Research and education only · Not investment advice.</span>
           <span class="flex flex-wrap items-center gap-2">
             <a class="font-semibold text-slate-600 transition hover:text-[var(--color-primary)]" href="https://drsamonline.github.io/" target="_blank" rel="noopener noreferrer">Built by Dr. Sohil Momin ↗</a>
-            <span class="text-slate-600" id="buildStamp">v1.9 · 3 Dec 2026</span>
+            <span class="text-slate-600" id="buildStamp">v2.0 · 3 Dec 2026</span>
           </span>
         </footer>
       </div>
     </main>
   </div>
 
-  <script src="analytics.js?v=1.9" defer></script>
-  <script src="app.js?v=1.9" defer onerror="var p=document.getElementById('appError');if(p){p.hidden=false;p.textContent='Dashboard features could not load because app.js could not be opened. Make sure app.js sits alongside index.html, then reload.';}"></script>
+  <script src="analytics.js?v=2.0" defer></script>
+  <script src="app.js?v=2.0" defer></script>
 </body>
 
 </html>

@@ -1,0 +1,77 @@
+# Changelog
+
+Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
+`npm run check:version` fails the build if they drift.
+
+## 2.0 — 3 December 2026
+
+- Chart range selector (1Y / 3Y / 5Y) on the detail panel. The drawing window
+  changes; every statistic keeps the full history.
+- Content-Security-Policy with no inline script: the boot guard moved to
+  `boot.js`, so `script-src 'self'` holds.
+- Share metadata: Open Graph and Twitter cards with a generated 1200×630
+  preview, canonical URL, `robots.txt`, `sitemap.xml` and a styled `404.html`.
+- `scripts/check-version.mjs` and a CI step, so the release number cannot drift
+  between the four places it appears.
+
+## 1.9 — 3 December 2026
+
+- A sparkline on every directory row, coloured by direction.
+- A PDF button that prints the research note alone.
+- The header shows the last trading day from the feed when the market is shut.
+
+## 1.8 — 3 December 2026
+
+- Compare two assets on one axis, both rebased to 100 on their shared months.
+- `[hidden]` is now authoritative; Tailwind display utilities no longer win.
+
+## 1.7 — 3 December 2026
+
+- Every directory row carries its own price and month-to-date change.
+- Sort by name, price or change; the sector, saved and sort filters persist.
+- A 90% bootstrap interval beside each analog median.
+
+## 1.6 — 3 December 2026
+
+- CI workflow with a browser smoke test, and a CSS-reproducibility check.
+- `check-snapshot.mjs` fails the data job when the feed is incomplete.
+- The status pill shows the snapshot's age.
+
+## 1.5 — 3 December 2026
+
+- The CSS build sources are committed; `npm run build:css` reproduces the file.
+- Analytics extracted to `analytics.js` with 17 unit tests, which found a
+  wrong-scheme match in the browser path.
+- `LICENCE` (MIT) and `NOTICE` (SIL OFL 1.1 for the fonts, provider terms).
+
+## 1.4 — 3 December 2026
+
+- Refresh actually refreshes: it drops the in-memory snapshot and the caches.
+
+## 1.3 — 3 December 2026
+
+- Documents are network-first, so a deploy reaches the browser on the next load.
+- `sw.js` becomes a kill switch for the stale worker; the real one is `sw-v2.js`.
+- A failed load says why, with a **Reload with fresh files** action.
+- Deep links, restored selection, arrow-key navigation, live announcements and
+  the NSE open/closed line.
+
+## 1.2 — 3 December 2026
+
+- The numbers load: a GitHub Actions job fetches every series server-side and
+  publishes `data/market.json` to the `data` branch; the page reads it directly.
+- Fund schemes pinned to AMFI codes and verified, after name matching was found
+  to pick the wrong fund.
+- Adjusted closes; the delisted Tata Motors ticker corrected to TMCV.
+
+## 1.1 — 3 December 2026
+
+- 91 colour-contrast failures fixed; axe reports none.
+- Relay memory and request de-duplication: 28 remote calls per load became 7.
+- Partial months no longer read as completed ones; RSI relabelled.
+- Saved assets, CSV export, market regime panel and date line wired up.
+
+## 1.0 — 2 December 2026
+
+- First release: index dashboard, market pulse, asset research, scenario band,
+  technical regime, analog study and the prediction journal.

@@ -19,6 +19,7 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
 - **Saved assets and CSV export** — star any row to keep it in this browser; export the current group as CSV.
 - **Compare** — pick a second asset in the detail panel and both series are rebased to 100 on their shared months, with the total return of each leg in the legend.
 - **A populated directory** — every row shows its latest close, month-to-date change and a sparkline of its recent path, sortable by name, price or change. The sector, saved and sort filters survive a reload.
+- **Chart range** — 1Y, 3Y or 5Y on the detail chart; statistics always use the full history.
 - **Print or save as PDF** — the PDF button in the detail panel prints the research note alone: price, source line, chart, technicals and the disclaimer, without the rest of the page.
 
 ## Data sources and limits
@@ -70,13 +71,23 @@ assets/app.css        compiled Tailwind CSS (generated — do not edit by hand)
 fonts/                Manrope and DM Sans, latin subsets plus a one-glyph rupee subset
 icons/                app icons for the web manifest
 manifest.webmanifest  installable web app metadata
+boot.js               boot guard (kept out of the HTML so the CSP can forbid inline script)
 sw-v2.js              service worker: network-first documents, cached assets
 sw.js                 kill switch for the v1.2 worker; unregisters itself
 scripts/fetch-market.mjs  server-side snapshot builder (Yahoo + AMFI)
 test/                 node --test suite for analytics.js
 data/market.json      committed snapshot seed, refreshed by the workflow
 LICENCE, NOTICE       MIT for the code; OFL and provider terms for fonts and data
+CHANGELOG.md          release history
+robots.txt, sitemap.xml, 404.html, og-image.png   crawl and share metadata
 ```
+
+## Security and sharing
+
+The page carries a `Content-Security-Policy` meta tag: `script-src 'self'` with no
+inline script (the boot guard lives in `boot.js`), connections limited to this
+origin, the published snapshot and the documented fallbacks, and no framing.
+Share cards use Open Graph and Twitter metadata with a generated 1200×630 image.
 
 ## Run locally
 
@@ -111,7 +122,8 @@ npm run watch:css    # same, on save
 ## Tests
 
 ```bash
-npm test             # everything
+npm test              # everything
+npm run check:version # the release number agrees across index.html, app.js and sw-v2.js
 npm run test:unit    # analytics only — no browser needed
 npm run test:smoke   # browser smoke test against data/market.json
 ```

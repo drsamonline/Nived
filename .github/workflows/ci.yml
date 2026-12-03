@@ -37,6 +37,9 @@ jobs:
           # downloading a second browser.
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
 
+      - name: The version strings agree
+        run: npm run check:version
+
       - name: The compiled CSS matches its source
         run: |
           npm run build:css
