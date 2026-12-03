@@ -26,7 +26,9 @@ const RETRIES = 2;
 const CONCURRENCY = 4;
 
 const INDICES = ['^NSEI', '^BSESN', '^NSEBANK', '^INDIAVIX'];
-const INDEX_SERIES = [['5d', '1d'], ['5d', '15m'], ['3mo', '1d'], ['1y', '1d']];
+// Every range the pulse chart offers must be here, or the button has nothing
+// to draw and falls back to a relay that will not answer.
+const INDEX_SERIES = [['5d', '1d'], ['5d', '15m'], ['5d', '1h'], ['1mo', '1d'], ['1mo', '1h'], ['3mo', '1d'], ['1y', '1d']];
 
 // Shares and ETFs resolve to SYMBOL.NS; metals and index futures carry a ticker.
 const ASSETS = [

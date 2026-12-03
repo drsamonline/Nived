@@ -509,6 +509,12 @@ const money = (value, currency, digits = 2) => `${currency === 'INR' ? '₹' : '
 const signedPct = (value, digits = 2) => `${value >= 0 ? '+' : '−'}${inr(Math.abs(value), digits)}%`;
 const dateText = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+/* Axis labels: add the year when the point is not from this year. */
+const axisDate = (ms) => {
+  const date = new Date(ms);
+  const sameYear = date.getUTCFullYear() === new Date().getUTCFullYear();
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric', timeZone: 'Asia/Kolkata' });
+};
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* A monthly bar for the month we are in is partial: its "close" is just the
    latest observation. Statistics use complete months so a half-finished month
@@ -603,7 +609,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.6';
+const BUILD = '2.7';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -1650,17 +1656,34 @@ function renderPredictionPanel(points, item, key) {
    Market pulse + regime
    ========================================================================== */
 
-const pulseRanges = { '1D': ['5d', '15m'], '1W': ['1mo', '1h'], '1M': ['3mo', '1d'], '1Y': ['1y', '1d'] };
+// Each period lists the series to try in order. The first is the ideal
+// resolution; the rest are what the snapshot is guaranteed to carry, so a
+// missing series degrades the chart instead of breaking the button.
+const pulseRanges = {
+  '1D': [['5d', '15m'], ['5d', '1d']],
+  '1W': [['5d', '1h'], ['3mo', '1d']],
+  '1M': [['1mo', '1d'], ['3mo', '1d']],
+  '1Y': [['1y', '1d'], ['3mo', '1d']]
+};
 let pulseRequest = 0;
 
 async function loadPulse(range = state.pulseRange) {
   const request = ++pulseRequest;
   state.pulseRange = range;
-  const [period, interval] = pulseRanges[range] || pulseRanges['1M'];
+  const attempts = pulseRanges[range] || pulseRanges['1M'];
+  let fetched = null;
+  let points = [];
+  for (const [period, interval] of attempts) {
+    try {
+      fetched = await fetchChartSeries('^NSEI', period, interval);
+      points = pointsFromChart(fetched.payload).points;
+      if (points.length) break;
+    } catch (error) {
+      fetched = null;
+    }
+  }
   try {
-    const fetched = await fetchChartSeries('^NSEI', period, interval);
-    const { points } = pointsFromChart(fetched.payload);
-    if (!points.length) throw new Error('No closes returned');
+    if (!fetched || !points.length) throw new Error('No closes returned');
     if (request !== pulseRequest) return;
     drawPulse(points, fetched);
   } catch (error) {
@@ -1702,7 +1725,7 @@ function drawPulse(points, fetched) {
   $('pulseDot').setAttribute('cy', lastY.toFixed(1));
   $('pulseValue').textContent = `${inr(last.close)} pts`;
   setText('pulseAsOf', `${fetched.stale ? 'Saved close' : 'Last close'} · ${dateText(last.time)}`);
-  $('pulseLabels').innerHTML = `<span>${shortDate(first.time)}</span><span>${signedPct(changePct)} over selected period</span><span>${shortDate(last.time)}</span>`;
+  $('pulseLabels').innerHTML = `<span>${axisDate(first.time)}</span><span>${signedPct(changePct)} over selected period</span><span>${axisDate(last.time)}</span>`;
 
   const high = Math.max(...points.map((point) => point.close));
   const low = Math.min(...points.map((point) => point.close));

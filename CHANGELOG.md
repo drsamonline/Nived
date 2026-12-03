@@ -3,6 +3,18 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.7 — 3 December 2026
+
+- Fixed the dead period buttons. The pulse chart offered 1D/1W/1M/1Y but the
+  snapshot only carried three of the five series they need, so 1W and 1M fell
+  through to a relay that cannot answer and the chart never changed. The
+  snapshot now carries every range the UI offers.
+- A period also degrades instead of dead-ending: each range lists the series to
+  try in order, so a missing one falls back to a coarser window.
+- 1W now shows five trading days at hourly resolution and 1M one month daily,
+  instead of a month and three months under those labels.
+- Axis labels add the year when the point is not from this year.
+
 ## 2.6 — 3 December 2026
 
 - A theme switch in the top bar: Auto, Light or Dark. The choice is kept and
