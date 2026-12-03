@@ -22,7 +22,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | # | Enhancement | Why it matters | Effort |
 | --- | --- | --- | --- |
 | 2.1 | ✔ Range selector on the detail chart (1Y/3Y/5Y) | The snapshot holds five years, so Max is 5Y | done |
-| 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
+| 2.2 | ✔ Chart crosshair | Pointer or touch reads the month; both legs in compare mode | done |
 | 2.3 | ✔ Compare mode: two assets normalised to 100 | A select in the detail panel; both series aligned on shared months | done |
 | 2.4 | ✔ Deep links and restored selection | `#market%3ATCS` opens that asset; the last selection survives a reload | done |
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
@@ -40,7 +40,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 3.2 | ✔ Persist the selection, sector, saved and sort filters | Reload returns to the same view | done |
 | 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
 | 3.4 | ✔ Loading shimmer on rows that have no price yet | Reuses the skeleton animation | done |
-| 3.5 | Sticky sub-header on mobile showing the selected asset | The detail panel is far below the list on a phone | S |
+| 3.5 | ✔ Sticky asset header on mobile | The name and price stay pinned while the panel scrolls | done |
 | 3.6 | ✔ Retry before giving up, and a visible reason | The snapshot request retries once; a failure names each source | done |
 | 3.7 | ✔ Fuzzy search | Substring, word prefix, or one edit (transposition included) | done |
 | 3.8 | Empty and error illustrations | Every state is text-only | S |
@@ -53,7 +53,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 4.2 | `aria-live` announcements when a panel finishes loading | Screen-reader users get no signal | S |
 | 4.3 | Focus management when the detail panel re-renders | Focus is lost on every selection | S |
 | 4.4 | ✔ Forced-colors rules | Borders, outlines and sparkline strokes follow CanvasText/Highlight | done |
-| 4.5 | Data table alternative for the scenario band | Better than an SVG label for the range | M |
+| 4.5 | ✔ Scenario values as a table | A disclosure with year, centre and both bounds | done |
 | 4.6 | ✔ Reflow checked at 720 px (200% on 1440) | No horizontal overflow | done |
 
 ## 5. Performance and reliability
@@ -117,7 +117,6 @@ persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
 compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
 trading day (1.9). Interface languages (7.6) are dropped by request.
 
-What is left: a chart crosshair (2.2), dark mode (3.3), local alerts (2.8),
-volume in the regime panel (1.7), a reconciliation against NSE closes (1.10),
-a sticky mobile header (3.5), a data-table alternative for the scenario band
-(4.5), and Prettier alongside ESLint.
+What is left: dark mode (3.3), local price alerts (2.8), volume in the regime
+panel (1.7), a reconciliation against NSE's published closes (1.10), and
+Prettier alongside ESLint.

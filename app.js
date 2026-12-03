@@ -595,7 +595,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '2.1';
+const BUILD = '2.2';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -885,7 +885,13 @@ function buildChart(points, currency) {
   const firstYear = new Date(history[0].time).getFullYear();
   const lastYear = new Date(history[history.length - 1].time).getFullYear();
 
-  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" role="img" aria-label="Monthly price history from ${firstYear} to ${lastYear} followed by a statistical five-year scenario with an 80 percent range">
+  const hover = JSON.stringify(history.map((point, index) => ({
+    x: Number(x((index / steps) * 60).toFixed(1)),
+    y: Number(y(point.close).toFixed(1)),
+    label: `${dateText(point.time)} · ${money(point.close, currency)}`
+  }))).replace(/'/g, '&#39;');
+
+  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" data-hover='${hover}' role="img" aria-label="Monthly price history from ${firstYear} to ${lastYear} followed by a statistical five-year scenario with an 80 percent range">
     <rect x="${x(60).toFixed(1)}" y="${top}" width="${(x(120) - x(60)).toFixed(1)}" height="${height - top - bottom}" fill="#fffaf0"/>
     ${grid}
     <polygon points="${[...upper, ...lower].join(' ')}" fill="#eab464" opacity=".22"/>
@@ -900,6 +906,28 @@ function buildChart(points, currency) {
     <span><i class="swatch swatch-centre"></i>Drift-based centre scenario</span>
     <span><i class="swatch swatch-band"></i>Illustrative 80% range</span>
   </div>`;
+}
+
+/* The same numbers as the cards, in a table a screen reader can walk through. */
+function scenarioTable(points, currency) {
+  const model = forecastModel(points);
+  const spot = points[points.length - 1].close;
+  const rows = [1, 3, 5].map((year) => {
+    const centre = spot * Math.exp(model.annualDrift * year);
+    const spread = 1.28 * model.annualVol * Math.sqrt(year);
+    return `<tr><th scope="row" class="py-1 pr-3 text-left font-semibold text-slate-600">${year} year</th>
+      <td class="py-1 pr-3 tabular-nums">${money(centre, currency)}</td>
+      <td class="py-1 pr-3 tabular-nums">${money(spot * Math.exp(model.annualDrift * year - spread), currency)}</td>
+      <td class="py-1 tabular-nums">${money(spot * Math.exp(model.annualDrift * year + spread), currency)}</td></tr>`;
+  }).join('');
+  return `<details class="scenario-details">
+    <summary class="text-[10px] font-semibold text-slate-600">Scenario values as a table</summary>
+    <table class="mt-2 w-full text-[10px] text-slate-600">
+      <caption class="sr-only">Statistical scenario centres and 80 percent ranges</caption>
+      <thead><tr><td></td><th scope="col" class="py-1 pr-3 text-left font-semibold">Centre</th><th scope="col" class="py-1 pr-3 text-left font-semibold">80% low</th><th scope="col" class="py-1 text-left font-semibold">80% high</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </details>`;
 }
 
 function forecastSummary(points, currency) {
@@ -1178,6 +1206,7 @@ function detailShell(item) {
       <div id="longChart" class="mt-3 flex min-h-[220px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 text-center text-xs text-slate-600">Loading price history…</div>
       <div id="forecastStats" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
       <p id="scenarioNote" class="mt-2 text-[10px] leading-4 text-slate-600">The scenario uses heavily shrunk historical drift and realised volatility. The wide band is uncertainty, not a target or a promise.</p>
+      <div id="scenarioTable" class="mt-2"></div>
     </section>
 
     <section class="detail-section detail-section-tint" aria-label="Technical regime">
@@ -1341,6 +1370,8 @@ function paintHistory(item, record) {
   renderDetailChart(item, record);
   const forecastNode = $('forecastStats');
   if (forecastNode) forecastNode.innerHTML = forecastSummary(complete, currency);
+  const tableNode = $('scenarioTable');
+  if (tableNode) tableNode.innerHTML = scenarioTable(complete, currency);
 
   const signal = historicalSignal(complete);
   setText('patternRead', signal.label);
@@ -1366,6 +1397,59 @@ function paintHistory(item, record) {
   state.prediction = { points: complete, item, key: keyOf(item) };
   updatePredictionJournal(complete, item, keyOf(item));
   renderPredictionPanel(complete, item, keyOf(item));
+}
+
+/* Hover or drag across a chart to read the month under the pointer. */
+function attachCrosshair(svg) {
+  if (!svg) return;
+  let points;
+  try { points = JSON.parse(svg.getAttribute('data-hover') || '[]'); } catch (error) { return; }
+  if (!points.length) return;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const box = svg.viewBox.baseVal;
+  const group = document.createElementNS(ns, 'g');
+  group.setAttribute('class', 'crosshair');
+  group.setAttribute('aria-hidden', 'true');
+
+  const line = document.createElementNS(ns, 'line');
+  line.setAttribute('y1', '0');
+  line.setAttribute('y2', String(box.height));
+  const dot = document.createElementNS(ns, 'circle');
+  dot.setAttribute('r', '3.5');
+  const label = document.createElementNS(ns, 'text');
+  label.setAttribute('text-anchor', 'start');
+  label.setAttribute('x', String((points[0].x || 0) + 4));
+  label.setAttribute('y', '13');
+
+  group.append(line, dot, label);
+  group.setAttribute('hidden', '');
+  svg.append(group);
+
+  const move = (event) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const x = ((event.clientX - rect.left) / rect.width) * box.width;
+    let nearest = points[0];
+    let best = Infinity;
+    for (const point of points) {
+      const distance = Math.abs(point.x - x);
+      if (distance < best) { best = distance; nearest = point; }
+    }
+    line.setAttribute('x1', String(nearest.x));
+    line.setAttribute('x2', String(nearest.x));
+    dot.setAttribute('cx', String(nearest.x));
+    dot.setAttribute('cy', String(nearest.y));
+    label.textContent = nearest.label;
+    group.removeAttribute('hidden');
+  };
+
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerdown', move);
+  svg.addEventListener('mousemove', move);
+  svg.addEventListener('pointerleave', () => group.setAttribute('hidden', ''));
+  svg.addEventListener('mouseleave', () => group.setAttribute('hidden', ''));
+  svg.style.touchAction = 'pan-y';
 }
 
 function chartCaption(record, months) {
@@ -1396,12 +1480,14 @@ function renderDetailChart(item, record) {
     if (aligned) {
       showScenario(false);
       chartNode.innerHTML = buildCompareChart(aligned, item.name, other.name);
+      attachCrosshair(chartNode.querySelector('svg'));
       setText('chartSubtitle', `${aligned.months} shared months · both rebased to 100 at ${dateText(aligned.from)}`);
       return;
     }
   }
   showScenario(true);
   chartNode.innerHTML = buildChart(view, record.currency);
+  attachCrosshair(chartNode.querySelector('svg'));
 }
 
 function buildCompareChart(aligned, nameA, nameB) {
@@ -1418,7 +1504,13 @@ function buildCompareChart(aligned, nameA, nameB) {
     return `<line x1="${left}" x2="${width - right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" stroke="#eef2f0" stroke-dasharray="3 5"/><text x="${left - 6}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#5b6b76">${value.toFixed(0)}</text>`;
   }).join('');
   const format = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
-  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" role="img" aria-label="Comparison of ${esc(nameA)} and ${esc(nameB)}, both rebased to 100">
+  const hover = JSON.stringify(aligned.index.map((point, index) => ({
+    x: Number(x(index).toFixed(1)),
+    y: Number(y(point.a).toFixed(1)),
+    label: `${dateText(aligned.from)} +${index}M · ${format((point.a - 100) / 100)} vs ${format((point.b - 100) / 100)}`
+  }))).replace(/'/g, '&#39;');
+
+  return `<svg viewBox="0 0 ${width} ${height}" class="h-auto w-full" data-hover='${hover}' role="img" aria-label="Comparison of ${esc(nameA)} and ${esc(nameB)}, both rebased to 100">
     ${grid}
     <line x1="${left}" x2="${width - right}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}" stroke="#c3ced5" stroke-dasharray="4 4"/>
     <path d="${path('a')}" fill="none" stroke="#12805f" stroke-width="2.2" stroke-linejoin="round"/>

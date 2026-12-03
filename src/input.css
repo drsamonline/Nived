@@ -786,6 +786,32 @@
     filter: drop-shadow(0 4px 6px rgba(18, 128, 95, .18));
   }
 
+  .crosshair line {
+    stroke: #8a9aa5;
+    stroke-dasharray: 3 3;
+    stroke-width: 1;
+  }
+
+  .crosshair circle {
+    fill: #12805f;
+    stroke: #fff;
+    stroke-width: 2;
+  }
+
+  .crosshair text {
+    font-size: 11px;
+    font-weight: 700;
+    fill: #33454f;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+
+  .crosshair[hidden] {
+    display: none;
+  }
+
   .chart-legend {
     display: flex;
     flex-wrap: wrap;
@@ -1106,6 +1132,28 @@
       max-height: calc(100vh - 96px);
       overflow-y: auto;
     }
+  }
+
+  /* On a phone the asset name scrolls away first; keep it pinned while the
+     panel is on screen. */
+  @media (max-width: 639px) {
+    .detail-head {
+      position: sticky;
+      top: 52px;
+      z-index: 5;
+      background: #fff;
+      padding: 6px 0;
+      margin: -6px 0 0;
+    }
+  }
+
+  .scenario-details summary {
+    cursor: pointer;
+    list-style-position: inside;
+  }
+
+  .scenario-details summary:hover {
+    color: #33454f;
   }
 
   .detail-head {

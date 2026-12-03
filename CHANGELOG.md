@@ -3,6 +3,15 @@
 Every release keeps the same number in `index.html`, `app.js` and `sw-v2.js`;
 `npm run check:version` fails the build if they drift.
 
+## 2.2 — 3 December 2026
+
+- Hover or drag across either chart to read the month under the pointer: date
+  and price, or both legs in compare mode.
+- The scenario values are also a table, so the numbers are not locked inside a
+  chart.
+- On a phone the asset name stays pinned at the top of the panel while it
+  scrolls.
+
 ## 2.1 — 3 December 2026
 
 - Search forgives a typo: a substring, a word prefix, or one edit (including a
