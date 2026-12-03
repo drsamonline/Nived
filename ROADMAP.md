@@ -24,7 +24,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 2.1 | Range selector on the detail chart (1Y/3Y/5Y/10Y/Max) | Five years is hard-coded | S |
 | 2.2 | Chart crosshair with hover values | Reading a line without tooltips is guesswork | M |
 | 2.3 | ✔ Compare mode: two assets normalised to 100 | A select in the detail panel; both series aligned on shared months | done |
-| 2.4 | Deep links (`#RELIANCE`) and restored selection | Selection dies on reload and cannot be shared | S |
+| 2.4 | ✔ Deep links and restored selection | `#market%3ATCS` opens that asset; the last selection survives a reload | done |
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
 | 2.6 | ✔ Row sparklines | 24 points per row, coloured by direction, from the snapshot | done |
 | 2.7 | Watchlist aggregates (count, average move) | The saved list is a filter, not a portfolio view | M |
@@ -36,12 +36,12 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 | # | Enhancement | Why it matters | Effort |
 | --- | --- | --- | --- |
-| 3.1 | Arrow-key navigation inside the asset list | 39 Tab stops is not a list experience | S |
+| 3.1 | ✔ Arrow-key navigation inside the asset list | Arrows move, Home/End jump to the ends | done |
 | 3.2 | ✔ Persist the selection, sector, saved and sort filters | Reload returns to the same view | done |
 | 3.3 | Dark mode from the existing tokens | Tokens are centralised; chart colours need auditing | M |
 | 3.4 | Shape-accurate loading skeletons in the detail panel | Placeholders are text, not shape | S |
 | 3.5 | Sticky sub-header on mobile showing the selected asset | The detail panel is far below the list on a phone | S |
-| 3.6 | Retry with backoff and a per-widget "last tried" time | One failed fetch leaves a panel dead until refresh | S |
+| 3.6 | ✔ Retry before giving up, and a visible reason | The snapshot request retries once; a failure names each source | done |
 | 3.7 | Fuzzy search (typo tolerance) | "Relaince" returns nothing today | S |
 | 3.8 | Empty and error illustrations | Every state is text-only | S |
 
@@ -63,7 +63,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 5.1 | ✔ Server-side snapshot instead of CORS relays | The relays were why the numbers never loaded | done |
 | 5.2 | ✔ Relay memory and request de-duplication | 28 remote calls per load became 7 | done |
 | 5.3 | ✔ Rupee-only font subsets | 36 kB of Latin-Extended shipped for one glyph | done |
-| 5.4 | Cache the snapshot in the service worker | Offline currently relies on `localStorage` only | S |
+| 5.4 | ✔ Cache the snapshot in the service worker | The shell includes `data/market.json`, served network-first | done |
 | 5.5 | Cap and evict the `localStorage` cache | A full quota silently stops caching | S |
 | 5.6 | Inline the 2 kB `theme.css` into the head | One fewer render-blocking round trip | S |
 | 5.7 | Preconnect to `raw.githubusercontent.com` | Saves a handshake on the first data request | S |
@@ -113,5 +113,12 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 Done since the list was written: CSS build sources (6.1), unit tests (6.2),
 licences (6.6), the CI smoke test (6.3), the snapshot alert (6.11), filter
-persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5) and
-compare mode (2.3).
+persistence (3.2), directory sorting (2.5), the bootstrap intervals (1.5),
+compare mode (2.3), sparklines (2.6), the printable note (2.9) and the last
+trading day (1.9). Interface languages (7.6) are dropped by request.
+
+What is left is smaller: a range selector on the chart (2.1), a crosshair
+(2.2), dark mode (3.3), watchlist aggregates (2.7), local alerts (2.8), volume
+in the regime panel (1.7), a reconciliation against NSE closes (1.10), lint
+(6.4), a changelog (6.5), SEO files (6.7, 6.8) and a CSP with a privacy note
+(6.10).
