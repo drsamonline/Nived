@@ -14,7 +14,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 1.6 | Report the hit rate of the bull/bear rule itself | The 1% / 58% thresholds are hand-picked and unvalidated | M |
 | 1.7 | Volume and turnover in the regime panel | Already in the payload and currently discarded | S |
 | 1.8 | INR conversion for COMEX metals (per 10 g) | Indian readers compare gold in ₹/10 g, not $/oz | M |
-| 1.9 | Market open/closed and holiday calendar (IST) | "Last close" can be a stale figure on a holiday | S |
+| 1.9 | ✔ Market open/closed, with the last trading day from the feed | A holiday calendar would mean inventing dates; the feed's last trade is the honest signal | done |
 | 1.10 | Reconciliation against NSE/AMFI published closes | No independent check that the feed matches the exchange | M |
 
 ## 2. Research features
@@ -26,10 +26,10 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 2.3 | ✔ Compare mode: two assets normalised to 100 | A select in the detail panel; both series aligned on shared months | done |
 | 2.4 | Deep links (`#RELIANCE`) and restored selection | Selection dies on reload and cannot be shared | S |
 | 2.5 | ✔ Sort the directory (price, change, name) | Every row now carries its own price from the snapshot, so the sort means something | done |
-| 2.6 | Row sparklines | Turns a price list into a trend list | M |
+| 2.6 | ✔ Row sparklines | 24 points per row, coloured by direction, from the snapshot | done |
 | 2.7 | Watchlist aggregates (count, average move) | The saved list is a filter, not a portfolio view | M |
 | 2.8 | Local threshold alerts via the Notification API | No server needed: check on refresh | M |
-| 2.9 | Export the detail panel as a PDF research note | Extends the print stylesheet already in place | S |
+| 2.9 | ✔ Print the detail panel as a research note | A PDF button prints the note alone | done |
 | 2.10 | Sector view or heatmap | The sector filter exists; the view does not | M |
 
 ## 3. Interface and interaction
@@ -95,7 +95,7 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 | 7.3 | Add Tata Motors Passenger Vehicles (TMPV) alongside TMCV | The demerger left one of the two listed halves out | S |
 | 7.4 | Macro panel: repo rate, CPI, IIP from RBI | Today it is a link, not data | M |
 | 7.5 | Company fundamentals (P/E, market cap) | Needs a new source — a scope decision, not a task | L |
-| 7.6 | Hindi and Marathi interface strings | An India-first product with English-only chrome | M |
+| 7.6 | ~~Hindi and Marathi interface strings~~ | Dropped by request — the interface stays English | dropped |
 
 ## 8. Deliberately not doing
 
@@ -108,7 +108,6 @@ Everything not yet built, grouped by area. Effort: **S** under an hour, **M** ha
 
 1. Row sparklines (2.6) — the snapshot already holds 60 points per asset.
 2. Market open/closed is there; add the holiday calendar (1.9).
-3. Hindi and Marathi interface strings (7.6) — an India-first product in English only.
 4. Export the detail panel as a PDF research note (2.9).
 5. Volume and turnover in the regime panel (1.7) — already in the payload.
 

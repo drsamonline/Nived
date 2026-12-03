@@ -492,7 +492,7 @@ const ASSETS = {
 const {
   isCurrentMonth, completeMonthly, forecastModel, historicalSignal,
   historicalAnalogs, predictionAnalogs, monthNumber, normalizeName,
-  pickScheme, parseDdMmYyyy, monthlyNav, alignSeries
+  pickScheme, parseDdMmYyyy, monthlyNav, alignSeries, sparkPath
 } = window.NivedAnalytics;
 
 /* ---------- formatting helpers ---------- */
@@ -596,7 +596,7 @@ const SNAPSHOT_URLS = [
   'data/market.json'
 ];
 const SNAPSHOT_TTL = 6 * 60 * 60 * 1000;
-const BUILD = '1.8';
+const BUILD = '1.9';
 let snapshotPromise = null;
 const snapshotIssues = [];
 
@@ -763,6 +763,7 @@ const state = {
   history: new Map(),
   pulseRange: '1M',
   compare: null,
+  lastTrade: 0,
   prediction: null
 };
 const keyOf = (item) => (item.exchange === 'MF' ? `fund:${item.name}` : `market:${item.symbol}`);
@@ -934,10 +935,15 @@ function rowHtml(item) {
   const tone = record ? (record.changePct > 0 ? 'tone-up' : record.changePct < 0 ? 'tone-down' : 'tone-flat') : 'tone-muted';
   const price = record ? record.priceText : '—';
   const change = record ? record.changeText : '—';
+  const sparkData = record ? sparkPath(record.points) : null;
+  const spark = sparkData
+    ? `<svg viewBox="0 0 64 18" width="64" height="18" aria-hidden="true" focusable="false"><path d="${sparkData.d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+    : '';
   return `<div class="asset-row ${isActive ? 'is-active' : ''}" role="listitem">
     <button type="button" class="asset-select" data-key="${esc(key)}" aria-current="${isActive ? 'true' : 'false'}">
       <span class="asset-badge ${record ? tone : 'tone-muted'}">${esc(badge)}</span>
       <span class="asset-text"><strong>${esc(item.name)}</strong><span>${esc(item.symbol)} · ${esc(item.type)}</span></span>
+      <span class="asset-spark ${record ? tone : 'tone-muted'}">${spark}</span>
       <span class="asset-quote"><strong>${price}</strong><span class="${tone}">${change}</span></span>
     </button>
     <button type="button" class="star-btn ${isSaved ? 'is-on' : ''}" data-star="${esc(key)}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove' : 'Save'} ${esc(item.name)}">${isSaved ? '★' : '☆'}</button>
@@ -1106,6 +1112,7 @@ function detailShell(item) {
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <span id="detailBadge" class="tag tag-neutral">Loading</span>
+        <button type="button" class="print-btn" data-print="1" aria-label="Print or save this note as a PDF" title="Print or save as PDF">PDF</button>
         <button type="button" class="star-btn ${isSaved ? 'is-on' : ''}" data-star="${esc(key)}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove from saved' : 'Save this asset'}">${isSaved ? '★' : '☆'}</button>
       </div>
     </div>
@@ -1596,6 +1603,10 @@ async function loadMarketCards() {
         arrowEl.textContent = move > 0 ? '↗' : move < 0 ? '↘' : '→';
         arrowEl.className = `metric-arrow ${tone}`;
       }
+      if (key === 'NIFTY') {
+        state.lastTrade = latest.time;
+        refreshDateLine();
+      }
       loaded += 1;
       if (!fetched.stale) live += 1;
       if (fetched.source === 'snapshot') snapshotAt = Math.max(snapshotAt, fetched.savedAt || 0);
@@ -1690,6 +1701,12 @@ function scheduleRefresh() {
 
 /* ---------- event wiring ---------- */
 document.addEventListener('click', (event) => {
+  const printButton = event.target.closest('[data-print]');
+  if (printButton) {
+    event.preventDefault();
+    window.print();
+    return;
+  }
   const star = event.target.closest('[data-star]');
   if (star) {
     event.preventDefault();
@@ -1839,16 +1856,24 @@ function resetAndReload() {
 
 /* ---------- boot ---------- */
 function marketState() {
-  // NSE equities: 09:15-15:30 IST, Monday to Friday. Holidays are not modelled.
+  // NSE equities trade 09:15-15:30 IST, Monday to Friday. A holiday calendar is
+  // not invented here: when the clock says closed we add the last date the feed
+  // actually traded, which is the honest signal a holiday produces.
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
   const get = (type) => (parts.find((part) => part.type === type) || {}).value;
   const weekday = get('weekday');
   const minutes = Number(get('hour')) * 60 + Number(get('minute'));
   const open = !['Sat', 'Sun'].includes(weekday) && minutes >= 555 && minutes <= 930;
-  return open ? 'NSE open' : 'NSE closed';
+  if (open) return 'NSE open';
+  return state.lastTrade ? `NSE closed · last trade ${shortDate(state.lastTrade)}` : 'NSE closed';
 }
 
-setText('todayLabel', `${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })} · ${marketState()}`);
+function refreshDateLine() {
+  const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  setText('todayLabel', `${date} · ${marketState()}`);
+}
+
+refreshDateLine();
 updateSectorOptions();
 applyFilters();
 const openingKey = keyFromUrl() || readJSON(KEY.selection);

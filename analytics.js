@@ -21,6 +21,26 @@
   }
 
   /**
+   * A tiny path for the directory rows: the last N closes, scaled into a box.
+   * Returns null when there is too little to draw, so a row can show nothing
+   * rather than a misleading flat line.
+   */
+  function sparkPath(points, { width = 64, height = 18, samples = 24 } = {}) {
+    if (!Array.isArray(points) || points.length < 3) return null;
+    const slice = points.slice(-samples);
+    const values = slice.map((point) => point.close).filter(Number.isFinite);
+    if (values.length < 3) return null;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || 1;
+    const step = width / (values.length - 1);
+    const d = values
+      .map((value, index) => `${index ? 'L' : 'M'}${(index * step).toFixed(1)},${(height - ((value - min) / span) * height).toFixed(1)}`)
+      .join(' ');
+    return { d, rising: values[values.length - 1] >= values[0], low: min, high: max, count: values.length };
+  }
+
+  /**
    * Align two monthly series on their common months and rebase both to 100 at
    * the first shared point, so two assets of different price and currency can
    * be compared on one axis.
@@ -276,6 +296,6 @@ function predictionAnalogs(points, horizon) {
   return {
     isCurrentMonth, completeMonthly, monthNumber, normalizeName, pickScheme,
     parseDdMmYyyy, monthlyNav, forecastModel, historicalSignal, historicalAnalogs,
-    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries
+    predictionAnalogs, bootstrapMedianCI, seededRandom, alignSeries, sparkPath
   };
 }));

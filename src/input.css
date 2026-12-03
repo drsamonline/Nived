@@ -1048,6 +1048,44 @@
     color: #d99a1e;
   }
 
+  .asset-spark {
+    display: none;
+    flex-shrink: 0;
+    width: 64px;
+  }
+
+  .asset-spark.tone-muted {
+    color: #b6c2c9;
+  }
+
+  @media (min-width: 640px) {
+    .asset-spark {
+      display: block;
+    }
+  }
+
+  .asset-spark svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .print-btn {
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: #55666f;
+    background: #fff;
+    transition: background .16s ease, border-color .16s ease;
+  }
+
+  .print-btn:hover {
+    background: #f6f9f8;
+    border-color: #cfe0d9;
+  }
+
   .list-empty {
     padding: 26px 12px;
     text-align: center;
@@ -1373,22 +1411,58 @@
 }
 
 @media print {
-
+  /* Print only the research note: the detail panel, without the controls. */
   .sidebar,
   .topbar,
-  .hero-actions,
-  .panel-toolbar,
-  .star-btn {
+  .hero,
+  .metric-grid,
+  .analysis-grid,
+  #sources,
+  .cta-panel,
+  .site-footer,
+  #watchlist > article:first-child,
+  .star-btn,
+  .print-btn,
+  .compare-label,
+  #scenarioTag {
     display: none !important;
-  }
-
-  .panel,
-  .metric-card {
-    break-inside: avoid;
-    box-shadow: none;
   }
 
   body {
     background: #fff;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  #watchlist {
+    display: block;
+  }
+
+  .detail-card {
+    position: static !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .detail-section,
+  .analog-cell,
+  .stat-cell,
+  .scenario-cell {
+    break-inside: avoid;
+  }
+
+  .panel,
+  .metric-card {
+    box-shadow: none;
+  }
+
+  @page {
+    margin: 14mm;
   }
 }

@@ -18,7 +18,8 @@ The review — what was found, fixed and left alone — is in [AUDIT.md](AUDIT.m
   - a walk-forward analog study of similar past setups.
 - **Saved assets and CSV export** — star any row to keep it in this browser; export the current group as CSV.
 - **Compare** — pick a second asset in the detail panel and both series are rebased to 100 on their shared months, with the total return of each leg in the legend.
-- **A populated directory** — every row shows its latest close and month-to-date change from the snapshot, sortable by name, price or change. The sector, saved and sort filters survive a reload.
+- **A populated directory** — every row shows its latest close, month-to-date change and a sparkline of its recent path, sortable by name, price or change. The sector, saved and sort filters survive a reload.
+- **Print or save as PDF** — the PDF button in the detail panel prints the research note alone: price, source line, chart, technicals and the disclaimer, without the rest of the page.
 
 ## Data sources and limits
 
@@ -122,6 +123,8 @@ npm run test:smoke   # browser smoke test against data/market.json
   from too few values.
 - `test/compare.test.js` — aligning two series on their shared months and
   rebasing both to 100.
+- `test/sparkline.test.js` — the row sparkline path: scaling, direction,
+  sampling and a flat series.
 - `test/smoke.test.js` — loads the real page in Chrome with every external
   request blocked, so it must render from the committed snapshot: index value,
   price, 24 rows, six technical cells, a chart, a working deep link, no page
