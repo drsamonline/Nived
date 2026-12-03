@@ -38,17 +38,22 @@ const ASSETS = [
 ];
 const ASSET_SERIES = [['5y', '1mo']];
 
-// AMFI scheme names as they appear in the dashboard. Keys must match app.js.
+/**
+ * AMFI schemes, pinned by code so a name change or a rename cannot silently
+ * swap one fund's NAV for another's. The key must match the fund name in
+ * app.js. `verify` is the base name the scheme must still start with; if it
+ * does not, the code is stale and we fall back to name matching.
+ */
 const FUNDS = [
-  'Parag Parikh Flexi Cap Fund',
-  'HDFC Nifty 50 Index Fund',
-  'SBI Small Cap Fund',
-  'ICICI Prudential Balanced Advantage',
-  'Nippon India Growth Fund',
-  'UTI Nifty 50 Index Fund',
-  'SBI Bluechip Fund',
-  'HDFC Mid-Cap Opportunities Fund',
-  'ICICI Prudential Nifty 50 Index Fund'
+  { name: 'Parag Parikh Flexi Cap Fund', code: 122639, verify: 'Parag Parikh Flexi Cap Fund' },
+  { name: 'HDFC Nifty 50 Index Fund', code: 119063, verify: 'HDFC Nifty 50 Index Fund' },
+  { name: 'SBI Small Cap Fund', code: 125497, verify: 'SBI Small Cap Fund' },
+  { name: 'ICICI Prudential Balanced Advantage', code: 120377, verify: 'ICICI Prudential Balanced Advantage' },
+  { name: 'Nippon India Large Cap Fund', code: 118632, verify: 'Nippon India Large Cap Fund' },
+  { name: 'UTI Nifty 50 Index Fund', code: 120716, verify: 'UTI Nifty 50 Index Fund' },
+  { name: 'SBI Large Cap Fund', code: 119598, verify: 'SBI Large Cap Fund' },
+  { name: 'HDFC Mid Cap Fund', code: 118989, verify: 'HDFC Mid Cap Fund' },
+  { name: 'ICICI Prudential Nifty 50 Index Fund', code: 120620, verify: 'ICICI Prudential Nifty 50 Index Fund' }
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -124,28 +129,26 @@ function slim(payload) {
 const normalizeName = (value) => String(value).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /**
- * AMFI names are structured: "<base> - Direct Plan - Growth". A token-overlap
- * score is not safe here — "Nifty 50" also matches "Nifty Next 50", and
- * "Growth Fund" also matches "Yearly Interval Fund Series 1". So the base name
- * must be a prefix of the candidate and the plan/option must be Direct + Growth.
+ * Fallback matcher, used only when a pinned code fails verification. AMFI
+ * names are structured "<base> - Direct Plan - Growth", and a token-overlap
+ * score is not safe: "Nifty 50" also matches "Nifty Next 50", and "Growth
+ * Fund" also matches "Yearly Interval Fund Series 1".
  */
 function scoreCandidate(candidateName, wantedName) {
   const candidate = normalizeName(candidateName);
   const wanted = normalizeName(wantedName);
-  if (!candidate.startsWith(wanted)) return -1;
+  if (!candidate.includes(wanted)) return -1;
   if (!candidate.includes('direct')) return -1;
-  if (!candidate.includes('growth')) return -1;
+  if (!/growth|cumulative/.test(candidate)) return -1;
   if (/(idcw|dividend|bonus|payout)/.test(candidate)) return -1;
-  // Prefer the shortest candidate that still starts with the base name.
   return 1000 - candidate.length;
 }
 
 function pickScheme(list, name) {
-  const scored = list
+  return list
     .map((row) => ({ ...row, score: scoreCandidate(row.schemeName, name) }))
     .filter((row) => row.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored[0] || null;
+    .sort((a, b) => b.score - a.score)[0] || null;
 }
 
 function parseDdMmYyyy(value) {
@@ -172,40 +175,39 @@ function monthlyNav(payload) {
   return months.map(({ time, close }) => ({ time, close }));
 }
 
-async function fetchFund(name, debug, master) {
-  // The search endpoint returns a truncated, fuzzy list, so match against the
-  // full scheme master instead. Fall back to search only if the master failed.
-  let search = master;
-  if (!Array.isArray(search) || !search.length) {
-    search = [];
-    for (const query of [name, name.replace(/\s+(Fund|fund)$/, '')]) {
-      const result = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query)}`), `fund search ${query}`);
-      if (Array.isArray(result) && result.length) { search = result; break; }
-    }
+async function fetchFund(entry, debug, master) {
+  const { name, code, verify } = entry;
+  const payload = await withRetry(() => getJson(`https://api.mfapi.in/mf/${code}`), `fund ${code}`);
+  const schemeName = payload?.meta?.scheme_name || '';
+  const trusted = schemeName && normalizeName(schemeName).includes(normalizeName(verify));
+  if (payload && trusted) {
+    const points = monthlyNav(payload);
+    if (points.length >= 6) return { schemeCode: code, schemeName, points };
+    if (debug) debug[name] = { reason: 'too little history', schemeName, points: points.length };
+    return null;
   }
+
+  // The pinned code no longer matches: fall back to matching by name.
+  const reason = payload ? `pinned code ${code} is now "${schemeName}"` : `pinned code ${code} did not answer`;
+  console.warn(`  fund ${name}: ${reason} — falling back to name match`);
+  let search = Array.isArray(master) && master.length ? master : [];
   if (!search.length) {
-    console.warn(`  fund ${name}: no scheme list available`);
-    if (debug) debug[name] = { reason: 'no scheme list' };
-    return null;
+    const result = await withRetry(() => getJson(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(name)}`), `fund search ${name}`);
+    if (Array.isArray(result)) search = result;
   }
-  const best = pickScheme(search, name);
+  const best = search.length ? pickScheme(search, name) : null;
   if (!best) {
-    console.warn(`  fund ${name}: no candidate started with the scheme name`);
-    if (debug) debug[name] = { reason: 'no prefix match', candidates: search.slice(0, 6).map((row) => row.schemeName) };
+    if (debug) debug[name] = { reason, candidates: search.slice(0, 6).map((row) => row.schemeName) };
     return null;
   }
-  const payload = await withRetry(() => getJson(`https://api.mfapi.in/mf/${best.schemeCode}`), `fund nav ${name}`);
-  const points = monthlyNav(payload);
+  const fallbackPayload = await withRetry(() => getJson(`https://api.mfapi.in/mf/${best.schemeCode}`), `fund nav ${name}`);
+  const points = monthlyNav(fallbackPayload);
   if (points.length < 6) {
-    console.warn(`  fund ${name}: only ${points.length} monthly NAV points`);
     if (debug) debug[name] = { reason: 'too little history', candidates: [best.schemeName] };
     return null;
   }
-  return {
-    schemeCode: best.schemeCode,
-    schemeName: payload?.meta?.scheme_name || best.schemeName,
-    points
-  };
+  if (debug) debug[name] = { reason, matched: best.schemeName, code: best.schemeCode };
+  return { schemeCode: best.schemeCode, schemeName: fallbackPayload?.meta?.scheme_name || best.schemeName, points };
 }
 
 /* ---- main ---- */
@@ -246,10 +248,9 @@ async function main() {
   const funds = {};
   const fundsDebug = {};
   const master = await withRetry(() => getJson('https://api.mfapi.in/mf'), 'AMFI scheme master');
-  if (!Array.isArray(master)) console.warn('  scheme master unavailable, falling back to per-name search');
-  for (const name of FUNDS) {
-    const fund = await fetchFund(name, fundsDebug, master);
-    if (fund) funds[name] = fund;
+  for (const entry of FUNDS) {
+    const fund = await fetchFund(entry, fundsDebug, master);
+    if (fund) funds[entry.name] = fund;
     await sleep(PAUSE_MS);
   }
 

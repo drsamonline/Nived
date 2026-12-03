@@ -408,13 +408,13 @@ const ASSETS = {
       signals: ['Dynamic allocation strategy', 'Check equity-debt mix', 'Compare consistency']
     },
     {
-      name: 'Nippon India Growth Fund',
+      name: 'Nippon India Large Cap Fund',
       symbol: 'Nippon · Direct Growth',
       exchange: 'MF',
       price: '₹ 3,412.60',
       change: '+0.62%',
       up: true,
-      type: 'Equity · Mid cap',
+      type: 'Equity · Large cap',
       outlook: 'Positive',
       score: 66,
       risk: 'Elevated',
@@ -436,7 +436,7 @@ const ASSETS = {
       signals: ['Broad NIFTY 50 exposure', 'Compare tracking difference', 'Check fund costs']
     },
     {
-      name: 'SBI Bluechip Fund',
+      name: 'SBI Large Cap Fund',
       symbol: 'SBI · Direct Growth',
       exchange: 'MF',
       price: '₹ 92.36',
@@ -450,7 +450,7 @@ const ASSETS = {
       signals: ['Large-cap equity profile', 'Compare rolling returns', 'Review holdings and costs']
     },
     {
-      name: 'HDFC Mid-Cap Opportunities Fund',
+      name: 'HDFC Mid Cap Fund',
       symbol: 'HDFC Mid-Cap · Direct Growth',
       exchange: 'MF',
       price: '₹ 198.52',
