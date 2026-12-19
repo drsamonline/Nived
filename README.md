@@ -1,5 +1,11 @@
 # Nived — India Market Intelligence
 
+<!-- shot:start -->
+
+![Screenshot](docs/shot.png)
+
+<!-- shot:end -->
+
 <!-- visual:start -->
 <p align="center">
   <img src="assets/readme/card.svg" alt="Nived: A static, browser-only market research workspace for Indian markets - index dashboard, regime read, 24 shares and 9 funds with scenario bands and a call journal." width="100%">
