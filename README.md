@@ -143,6 +143,12 @@ npm run test:unit    # analytics only — no browser needed
 npm run test:smoke   # browser smoke test against data/market.json
 ```
 
+`node test-node.js` runs the suite and prints the total, which is the number this section states:
+
+```
+53 passed, 0 failed
+```
+
 - `test/analytics.test.js` — 17 cases over the price-series analytics and the
   AMFI scheme matcher, including the cases that once matched the wrong fund.
 - `test/intervals.test.js` — the bootstrap interval beside each analog median:
