@@ -1,0 +1,117 @@
+{
+  "$comment": "Every binary asset needs an entry. See drsamonline/gate-kit's assets gate.",
+  "assets": [
+    {
+      "path": "assets/readme/card.svg",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/play/fonts/dm-sans-latin.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/play/fonts/manrope-latin.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/play/icon.svg",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/play/icons/apple-touch-icon.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/play/icons/icon-192.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "docs/shot.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "fonts/dm-sans-latin.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "fonts/dm-sans-rupee.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "fonts/manrope-latin.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "fonts/manrope-rupee.woff2",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "icons/apple-touch-icon.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "icons/icon-192.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "icons/icon-512.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "icons/icon-maskable-512.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    },
+    {
+      "path": "og-image.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, screenshot or card this project ships"
+    }
+  ]
+}
